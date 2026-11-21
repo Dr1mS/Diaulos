@@ -8,6 +8,7 @@ exists; tests never run `list` or `send` as a subprocess while that flag
 exists, and the in-process scan is narrowed to the fake server.
 """
 import importlib
+import importlib.util
 import json
 import os
 import re
@@ -217,11 +218,44 @@ def _kill_processes_of(bridge_home):
             pids.add(gateway)
     except (OSError, ValueError):
         pass
-    for pid in pids - {os.getpid()}:
+    for pid in pids - _ancestors():
         try:
             os.kill(pid, signal.SIGTERM)
         except (OSError, ValueError):
             pass
+
+
+_ANCESTORS = None
+
+
+def _ancestors():
+    """This test process and every process above it, never to be signalled by a cleanup.
+
+    A peer file may name one of them: on Windows, mcp_channel registers the nearest claude.exe
+    ancestor, which is the real Claude session when that session runs the tests. Signalling it
+    would end that session (TerminateProcess).
+    """
+    global _ANCESTORS
+    if _ANCESTORS is None:
+        found, pid = {os.getpid()}, os.getppid()
+        if WINDOWS:
+            spec = importlib.util.spec_from_file_location("_bridge_process_table", BRIDGE)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            table = module._process_table()
+            while pid and pid in table and pid not in found:  # pids are reused: guard against cycles
+                found.add(pid)
+                pid = table[pid][0]
+        else:
+            while pid > 1 and pid not in found:
+                found.add(pid)
+                try:
+                    with open(f"/proc/{pid}/stat") as f:
+                        pid = int(f.read().rsplit(")", 1)[1].split()[1])
+                except (OSError, ValueError, IndexError):
+                    break
+        _ANCESTORS = found
+    return _ANCESTORS
 
 
 class FakeServer:

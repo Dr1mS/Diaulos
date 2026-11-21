@@ -33,6 +33,9 @@ import bridge  # noqa: E402  (bridge.py ships next to this file)
 SERVER_NAME = "agent-bridge"
 # Linux: claude is the direct parent. Windows: a launcher may sit in between.
 CLAUDE_PID = (bridge._ancestor("claude") if bridge.WINDOWS else None) or os.getppid()
+# Heartbeat period, published in the peer entry as `beat`: `peers()` drops an entry that
+# missed bridge.PEER_BEAT_MISSES beats, even if its pid now belongs to another process.
+BEAT_SECONDS = 60
 
 
 def _session_address():
@@ -88,13 +91,45 @@ def _adopt_stale(me):
 
     `/mcp` reconnect kills the old server without cleanup; if the session was
     renamed in between, its old address would stay listed while nobody reads it.
+    The entries are read from disk, live or not: after a reconnect that comes
+    more than PEER_BEAT_MISSES beats late, `peers()` no longer lists the old
+    entry, yet its aliases and waiting messages are still this session's.
     """
-    for p in bridge.peers("claude"):
+    for p in _claude_entries():
         if p.get("pid") == CLAUDE_PID and p["address"] != me:
             _adopt(p["address"], me, p.get("aliases", ()))
             log(f"retired stale entry {p['address']}")
-        elif p["address"] == me:
-            _aliases.update(p.get("aliases", ()))  # same name after a reconnect
+        elif p["address"] == me and p.get("pid") == CLAUDE_PID:
+            # Same name after a reconnect. The pid check keeps a dead session that had this
+            # name before (now read from disk too) from passing its aliases on.
+            _aliases.update(p.get("aliases", ()))
+
+
+def _claude_entries():
+    """Every claude-* peer entry on disk, without the liveness filter of bridge.peers()."""
+    folder = bridge._path("peers")
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return []
+    found = []
+    for name in names:
+        if not (name.startswith("claude-") and name.endswith(".json")):
+            continue
+        try:
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                peer = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(peer, dict) and isinstance(peer.get("address"), str):
+            found.append(peer)
+    return found
+
+
+def heartbeat(me):
+    """Refresh this session's peer entry; `beat` tells readers how often to expect it."""
+    bridge._update_peer(me, pid=CLAUDE_PID, workspace=os.getcwd(),
+                        aliases=sorted(_aliases - {me}), beat=BEAT_SECONDS)
 
 
 def current_address():
@@ -333,9 +368,8 @@ def watch_inbox():
             me = current_address()
             if me != watched:  # renamed: register the new name right away
                 watched, last_beat = me, 0
-            if time.time() - last_beat > 60:  # keep the peer entry fresh for `list`
-                bridge._update_peer(me, pid=CLAUDE_PID, workspace=os.getcwd(),
-                                    aliases=sorted(_aliases - {me}))
+            if time.time() - last_beat > BEAT_SECONDS:  # keep the peer entry fresh for `list`
+                heartbeat(me)
                 last_beat = time.time()
             for alias in _aliases - {me}:  # a sender may still have resolved an old name
                 _drain(alias, me)

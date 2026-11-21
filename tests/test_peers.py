@@ -1,0 +1,249 @@
+"""D1, on every OS: a Claude session is judged by its heartbeat, and a stopped or dead
+session is never served by a sibling that only shares its address prefix.
+
+Forms covered: a live session (listed), a killed session (pid gone), a session whose pid
+now belongs to an unrelated live process or whose server froze (no beat for 3 periods),
+a session closed by the program that started it (real process killed), entries written
+before D1 (no `beat`), invalid `beat` values, `send` to a dead session, the prefix rule,
+the heartbeat itself and `_adopt_stale` after a long pause.
+"""
+import json
+import os
+import subprocess
+import sys
+import time
+
+from helpers import BRIDGE, BridgeTest, wait_for
+
+DEAD = 2 ** 22 + 12345  # above the default pid_max: no such process
+ME = os.getpid()  # the only live pid these entries carry, besides a child this file starts itself
+NOT_ONLINE = "n'est pas en ligne (session arrêtée ou morte) : le message n'a pas été livré."
+
+
+class PeerFiles(BridgeTest):
+    """Peer entries written by hand, so `last_seen` can be set in the past.
+
+    helpers.BridgeTest kills, at cleanup, every pid found in peers/ except the test and its
+    ancestors. These entries carry made-up pids, so they are removed first (cleanups run last
+    in, first out): a pid written here is never signalled, whatever process holds it by then.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(self._forget_peers)
+
+    def _forget_peers(self):
+        folder = os.path.join(self.bridge_home, "peers")
+        for name in os.listdir(folder) if os.path.isdir(folder) else []:
+            os.remove(os.path.join(folder, name))
+
+    def write_peer(self, address, age=0.0, **fields):
+        folder = os.path.join(self.bridge_home, "peers")
+        os.makedirs(folder, exist_ok=True)
+        entry = {"address": address, "last_seen": time.time() - age, **fields}
+        with open(os.path.join(folder, address.replace(":", "-") + ".json"), "w", encoding="utf-8") as f:
+            json.dump(entry, f)
+
+    def listed(self, address):
+        return address in [p["address"] for p in self.b.peers("claude")]
+
+    def channel(self, code, address="claude:channel-test"):
+        """Run `code` with mcp_channel imported as `m`, in this test's homes; returns stdout.
+
+        On Windows, mcp_channel takes as CLAUDE_PID the nearest claude.exe ancestor: the real
+        Claude session that runs the tests. The child sets it to this test's pid before any
+        code runs, so no entry ever names a process outside the test.
+        """
+        prelude = ("import sys; sys.path.insert(0, sys.argv[1]); import mcp_channel as m\n"
+                   "m.CLAUDE_PID = int(sys.argv[2])\n")
+        out = subprocess.run([sys.executable, "-c", prelude + code, os.path.dirname(BRIDGE), str(ME)], capture_output=True,
+                             text=True, encoding="utf-8", env=dict(self.env, AGENT_BRIDGE_ADDRESS=address), timeout=60)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return out.stdout
+
+
+class HeartbeatTest(PeerFiles):
+
+    def setUp(self):
+        super().setUp()
+        self.b = self.load_bridge()
+
+    def test_live_session_is_listed(self):
+        self.write_peer("claude:alive", age=5, pid=os.getpid(), beat=60)
+        self.write_peer("claude:late", age=170, pid=os.getpid(), beat=60)  # two beats late: still alive
+        self.assertTrue(self.listed("claude:alive"))
+        self.assertTrue(self.listed("claude:late"))
+        self.assertIn("claude:alive", self.listing())
+
+    def test_reused_pid_is_dropped_after_three_missed_beats(self):
+        # The pid now belongs to an unrelated live process (this test): the beat says it is dead.
+        self.write_peer("claude:ghost", age=600, pid=os.getpid(), beat=60)
+        self.assertFalse(self.listed("claude:ghost"))
+        self.assertNotIn("claude:ghost", self.listing())
+
+    def test_frozen_server_is_dropped_past_180_seconds(self):
+        # Claude still runs, its MCP server froze or crashed: no beat any more.
+        self.write_peer("claude:frozen", age=181, pid=os.getpid(), beat=60)
+        self.write_peer("claude:edge", age=179, pid=os.getpid(), beat=60)
+        self.assertFalse(self.listed("claude:frozen"))
+        self.assertTrue(self.listed("claude:edge"))
+
+    def test_killed_session_with_a_dead_pid_is_dropped(self):
+        self.write_peer("claude:killed", age=5, pid=DEAD, beat=60)  # the rule from before D1
+        self.assertFalse(self.listed("claude:killed"))
+
+    def test_session_closed_by_its_program_is_dropped(self):
+        # zygos-app closes the terminal: the Claude process is killed, its entry stays on disk.
+        proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+        self.addCleanup(proc.kill)
+        self.write_peer("claude:closed", age=0, pid=proc.pid, beat=60)
+        self.assertTrue(self.listed("claude:closed"))
+        proc.kill()
+        proc.wait(10)
+        self.assertTrue(wait_for(lambda: not self.listed("claude:closed"), 10), "closed session still listed")
+        self.assertNotIn("claude:closed", self.listing())
+
+    def test_entry_without_beat_keeps_the_old_rule(self):
+        # A server from before D1: a live pid keeps it listed, however old its last beat.
+        self.write_peer("claude:old-server", age=600, pid=os.getpid())
+        self.assertTrue(self.listed("claude:old-server"))
+
+    def test_invalid_beat_is_ignored(self):
+        for i, beat in enumerate(("x", 0, -60, True, None, [60])):
+            with self.subTest(beat=beat):
+                self.write_peer(f"claude:odd{i}", age=600, pid=os.getpid(), beat=beat)
+                self.assertTrue(self.listed(f"claude:odd{i}"))
+
+    def test_send_to_a_session_past_its_beats_is_refused(self):
+        self.write_peer("claude:silent", age=600, pid=os.getpid(), beat=60)
+        proc = self.send("claude:silent", "hello", "ext:tester", check=False)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("matches 0 live claude peers", proc.stderr)
+        self.assertFalse(os.path.isdir(os.path.join(self.bridge_home, "inbox", "claude-silent")),
+                         "a refused message must not be written")
+
+    def test_heartbeat_writes_beat(self):
+        out = self.channel("m.heartbeat('claude:hb'); print(m.CLAUDE_PID, m.BEAT_SECONDS)\n"
+                           "import inspect; print('heartbeat(me)' in inspect.getsource(m.watch_inbox))")
+        pid, period, wired = out.split()
+        entry = self.peer("claude:hb")
+        self.assertEqual(entry["beat"], 60)
+        self.assertEqual(int(period), 60)
+        self.assertEqual(entry["pid"], int(pid))
+        self.assertEqual(entry["pid"], ME, "the entry must name this test, never the Claude session above it")
+        self.assertEqual(wired, "True", "watch_inbox does not beat through heartbeat()")
+        self.assertLess(time.time() - entry["last_seen"], 30)
+
+
+class AdoptStaleTest(PeerFiles):
+    """`_adopt_stale` reads every entry on disk: a /mcp reconnect after more than 180 s still
+    retires the old name of this same Claude process (voie 1 of S18-LOT.md, D1)."""
+
+    def setUp(self):
+        super().setUp()
+        self.b = self.load_bridge()
+
+    def test_old_entry_past_its_beats_is_still_adopted(self):
+        self.write_peer("claude:before", age=0, pid=os.getpid(), beat=60)
+        self.send("claude:before", "waiting since before the reconnect", "ext:tester")
+        self.write_peer("claude:before", age=600, pid=ME, beat=60, aliases=["claude:oldest"])
+        self.assertFalse(self.listed("claude:before"), "precondition: peers() no longer lists it")
+        out = self.channel("m._adopt_stale('claude:after'); print(sorted(m._aliases))",
+                           address="claude:after")
+        self.assertEqual(out.strip(), "['claude:before', 'claude:oldest']")
+        self.assertFalse(os.path.exists(os.path.join(self.bridge_home, "peers", "claude-before.json")),
+                         "the old entry must be removed")
+        self.assertEqual([m["body"] for m in self.inbox("claude:after")], ["waiting since before the reconnect"])
+
+    def test_dead_session_of_the_same_name_passes_no_alias(self):
+        self.write_peer("claude:same", age=600, pid=DEAD, beat=60, aliases=["claude:someone-else"])
+        out = self.channel("m._adopt_stale('claude:same'); print(sorted(m._aliases))",
+                           address="claude:same")
+        self.assertEqual(out.strip(), "[]")
+
+    def test_reconnect_of_the_same_name_keeps_its_aliases(self):
+        self.write_peer("claude:same", age=600, pid=ME, beat=60, aliases=["claude:earlier"])
+        out = self.channel("m._adopt_stale('claude:same'); print(sorted(m._aliases))",
+                           address="claude:same")
+        self.assertEqual(out.strip(), "['claude:earlier']")
+
+
+class PrefixFallbackTest(PeerFiles):
+    """S18-D1-PREFIX.md: the prefix serves only a claude: address that is not known yet."""
+
+    def setUp(self):
+        super().setUp()
+        self.b = self.load_bridge()
+        self.write_peer("claude:gk-programmer-2", age=0, pid=os.getpid(), beat=60)
+
+    def known(self, address):
+        os.makedirs(os.path.join(self.bridge_home, "inbox", address.replace(":", "-")), exist_ok=True)
+
+    def assert_refused(self, to):
+        proc = self.send(to, "for the stopped role", "ext:tester", check=False)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn(f"{to} {NOT_ONLINE}", proc.stderr)
+        self.assertEqual(self.inbox("claude:gk-programmer-2"), [], "delivered to the sibling")
+
+    def test_known_address_without_entry_is_refused(self):
+        self.known("claude:gk-programmer")  # its inbox stays after stop-team removed its entry
+        self.assert_refused("claude:gk-programmer")
+
+    def test_known_address_with_a_dead_entry_is_refused(self):
+        self.known("claude:gk-programmer")
+        self.write_peer("claude:gk-programmer", age=5, pid=DEAD, beat=60)
+        self.assert_refused("claude:gk-programmer")
+
+    def test_known_address_past_its_beats_is_refused(self):
+        self.known("claude:gk-programmer")
+        self.write_peer("claude:gk-programmer", age=600, pid=os.getpid(), beat=60)
+        self.assert_refused("claude:gk-programmer")
+
+    def test_unknown_prefix_still_reaches_the_only_match(self):
+        self.send("claude:gk-prog", "by prefix", "ext:tester")
+        self.assertEqual([m["body"] for m in self.inbox("claude:gk-programmer-2")], ["by prefix"])
+
+    def test_live_exact_address_wins_over_its_sibling(self):
+        self.known("claude:gk-programmer")
+        self.write_peer("claude:gk-programmer", age=0, pid=os.getpid(), beat=60)
+        self.send("claude:gk-programmer", "exact", "ext:tester")
+        self.assertEqual([m["body"] for m in self.inbox("claude:gk-programmer")], ["exact"])
+        self.assertEqual(self.inbox("claude:gk-programmer-2"), [])
+
+    def test_alias_of_a_live_session_still_reaches_it(self):
+        self.known("claude:gk-before-rename")
+        self.write_peer("claude:gk-renamed", age=0, pid=os.getpid(), beat=60, aliases=["claude:gk-before-rename"])
+        self.send("claude:gk-before-rename", "old name", "ext:tester")
+        self.assertEqual([m["body"] for m in self.inbox("claude:gk-renamed")], ["old name"])
+
+    def test_other_kinds_are_unchanged(self):
+        # ext: keeps its own refusal; the rule is for claude: only.
+        self.known("ext:gk-bot")
+        proc = self.send("ext:gk-bot", "hi", "claude", check=False)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("has no reader", proc.stderr)
+        self.assertNotIn(NOT_ONLINE, proc.stderr)
+
+
+class CleanupSafetyTest(PeerFiles):
+    """helpers._kill_processes_of never signals the test or a process above it (séance 21: the
+    Claude session that ran these tests was ended by its own cleanup)."""
+
+    def setUp(self):
+        super().setUp()
+        self.b = self.load_bridge()
+
+    def test_ancestors_are_spared_and_a_child_is_killed(self):
+        import helpers
+        spared = helpers._ancestors()
+        # Checked before any signal is sent: if the parent were missing, the test stops here.
+        self.assertIn(os.getpid(), spared)
+        self.assertIn(os.getppid(), spared)
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+        self.addCleanup(child.kill)
+        self.write_peer("claude:parent", pid=os.getppid(), beat=60)
+        self.write_peer("claude:child", pid=child.pid, beat=60)
+        helpers._kill_processes_of(self.bridge_home)
+        child.wait(10)
+        self.assertIsNotNone(child.returncode, "the child named in peers/ must be killed")
+        self.assertTrue(self.b._alive(os.getppid()), "the parent named in peers/ must be spared")

@@ -79,6 +79,9 @@ CLI_TURN_SECONDS = 1800  # --print-timeout of one headless agy CLI turn
 CLI_ARG_MAX = 100_000  # a message goes to agy -p as one argument: stay under Linux's 128 KiB per argument
 LS_TIMEOUT = 15  # seconds per language-server request
 PEER_STALE_SECONDS = 6 * 3600
+# A peer that publishes `beat` (its heartbeat period, in seconds) is dead after this many
+# missed beats, whatever its pid says: the pid may have been reused, or its server frozen.
+PEER_BEAT_MISSES = 3
 ARCHIVE_DAYS = 30
 LOG_MAX_BYTES = 10 * 1024 * 1024
 WINDOWS = os.name == "nt"
@@ -270,6 +273,21 @@ def _update_peer(address, **fields):
     return peer
 
 
+def _missed_beats(peer):
+    """True when `peer` publishes a valid `beat` and has missed PEER_BEAT_MISSES of them.
+
+    A missing or invalid `beat` (not a positive number) leaves the older rule alone:
+    servers from before the heartbeat, `ext:` watchers and agy entries do not write one.
+    """
+    beat = peer.get("beat")
+    if isinstance(beat, bool) or not isinstance(beat, (int, float)) or not beat > 0:
+        return False
+    try:
+        return time.time() - float(peer.get("last_seen", 0)) > PEER_BEAT_MISSES * beat
+    except (TypeError, ValueError):
+        return True
+
+
 def peers(kind=None, days=RECENT_DAYS):
     """Live peers, optionally only one kind ("agy", "claude", "ext" or "vibe").
 
@@ -308,6 +326,8 @@ def peers(kind=None, days=RECENT_DAYS):
         peer["relay_alive"] = _alive(peer.get("relay_pid"))
         pid = peer.get("pid") or peer.get("agy_pid")
         peer["process_alive"] = _alive(pid) if pid else None
+        if _missed_beats(peer):
+            peer["process_alive"] = False  # killed without cleanup, frozen, or its pid reused
         fresh = time.time() - peer.get("last_seen", 0) < PEER_STALE_SECONDS
         peer["asleep"] = bool(peer.get("cli")) and not (peer["relay_alive"] or peer["process_alive"])
         if peer["relay_alive"] or peer["process_alive"] or peer["asleep"] or (fresh and peer["process_alive"] is None):
@@ -575,7 +595,9 @@ def resolve(to, sender=None):
     `agy:<name>` matches an agy conversation renamed with /rename. A Claude
     session also answers to the names it had before a /rename (`aliases`), so
     replies to an old `from` still reach it. An address that matches no live
-    session is refused, rather than written to an inbox nobody reads.
+    session is refused, rather than written to an inbox nobody reads. The
+    prefix applies only to a `claude:` address not known yet (no inbox): a
+    stopped or dead session is refused, never served by a sibling.
     """
     if to.startswith("remote:"):
         return _resolve_remote(to)[0]
@@ -601,6 +623,12 @@ def resolve(to, sender=None):
                  else candidates)
         exact = [p for p in every if p["address"] == to or to in p.get("aliases", ())]
         named = [p for p in every if p.get("name") == rest]
+        if kind == "claude" and not (exact or named) and os.path.isdir(_path("inbox", _name(to))):
+            # A known address (its inbox exists) whose session is stopped or dead: never fall
+            # back to another session that only shares its prefix (claude:x-programmer-2 for
+            # claude:x-programmer).
+            sys.exit(f"{to} n'est pas en ligne (session arrêtée ou morte) : le message n'a pas été livré. "
+                     "Vérifie l'adresse avec list_agents.")
         candidates = exact or named or [p for p in candidates if p["address"].startswith(to)]
     elif sep == "@":
         candidates = [p for p in candidates if rest in (p.get("workspace") or "")]
