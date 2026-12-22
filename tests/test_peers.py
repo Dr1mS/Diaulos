@@ -15,6 +15,7 @@ import subprocess
 import sys
 import time
 import unittest
+import unittest.mock
 
 from helpers import BRIDGE, WINDOWS, BridgeTest, wait_for
 
@@ -254,9 +255,13 @@ class ReusedPidTest(PeerFiles):
 
     @unittest.skipUnless(WINDOWS, "Windows only")
     def test_a_process_that_denies_access_is_not_ours(self):
-        self.assertTrue(self.b._alive(4), "System: alive, but access is denied")
-        self.entry(relay_pid=4)
-        self.assertFalse(self.found()["relay_alive"])
+        self.entry(relay_pid=self.other.pid)
+        self.assertTrue(self.found()["relay_alive"], "precondition: the same entry, with access")
+        # Simulated: an administrator, as on GitHub's machines, may open even the System process.
+        denied = PermissionError(13, "Access is denied", None, 5)
+        with unittest.mock.patch.object(self.b._winapi, "OpenProcess", side_effect=denied):
+            self.assertTrue(self.b._alive(self.other.pid))
+            self.assertFalse(self.found()["relay_alive"])
 
     def test_the_relay_never_loads_ctypes(self):
         """On Windows, agy can close the desktop of its relay: see _process_table."""
