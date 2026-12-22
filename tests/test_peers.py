@@ -6,6 +6,8 @@ now belongs to an unrelated live process or whose server froze (no beat for 3 pe
 a session closed by the program that started it (real process killed), entries written
 before D1 (no `beat`), invalid `beat` values, `send` to a dead session, the prefix rule,
 upper and lower case, the heartbeat itself and `_adopt_stale` after a long pause.
+
+ReusedPidTest covers agy entries, which have no heartbeat: a pid that went to another process.
 """
 import json
 import os
@@ -146,6 +148,110 @@ class HeartbeatTest(PeerFiles):
         self.assertEqual(entry["pid"], ME, "the entry must name this test, never the Claude session above it")
         self.assertEqual(wired, "True", "watch_inbox does not beat through heartbeat()")
         self.assertLess(time.time() - entry["last_seen"], 30)
+
+
+class ReusedPidTest(PeerFiles):
+    """An agy entry names a relay or an agy that stopped, and another process now has its pid."""
+
+    CID = "44444444-4444-4444-4444-444444444444"
+    AGY = "agy:" + CID
+
+    def setUp(self):
+        super().setUp()
+        self.b = self.load_bridge()
+        # Just started, so it plays both parts: any program holding a reused pid, or a real relay.
+        self.other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+        self.addCleanup(self.other.wait)
+        self.addCleanup(self.other.kill)
+
+    def entry(self, age=0.0, **fields):
+        self.write_peer(self.AGY, age=age, conversation=self.CID, workspace="/w", **fields)
+
+    def found(self):
+        return next((p for p in self.b.peers("agy") if p["address"] == self.AGY), None)
+
+    def hook(self):
+        out = self.bridge("agy-hook", "SessionStart", stdin=json.dumps({"conversationId": self.CID})).stdout
+        return "ensure-relay" in out  # it asks for a relay, so it saw none
+
+    def test_an_old_entry_does_not_come_back_under_a_reused_pid(self):
+        for field in ("relay_pid", "agy_pid"):
+            with self.subTest(field=field):
+                self.entry(age=3600, **{"agy_pid": DEAD, field: self.other.pid})
+                self.assertIsNone(self.found())
+                self.assertNotEqual(self.send(self.AGY[:12], "x", check=False).returncode, 0)
+
+    def test_a_hook_does_not_revive_it(self):
+        """The hook refreshes last_seen, but it proves nothing about the relay."""
+        self.entry(age=3600, relay_pid=self.other.pid)
+        for _ in range(2):
+            self.assertTrue(self.hook(), "the hook must ask for a relay")
+            self.assertFalse(self.b._running(self.peer(self.AGY), "relay_pid"))
+
+    def test_a_relay_started_before_the_update_stays_alive(self):
+        self.entry(relay_pid=self.other.pid)  # as the older version writes it: no `recorded`
+        self.assertTrue(self.found()["relay_alive"])
+        self.assertFalse(self.hook(), "the hook must not ask for a second relay")
+        self.assertTrue(self.found()["relay_alive"])
+
+    def test_a_relay_of_the_older_version_may_replace_a_recorded_one(self):
+        self.entry(relay_pid=self.other.pid, recorded={"relay_pid": [DEAD, time.time() - 3600, "x"]})
+        self.assertTrue(self.found()["relay_alive"])
+
+    def test_the_start_is_recorded_with_each_pid(self):
+        self.b._update_peer(self.AGY, conversation=self.CID, relay_pid=self.other.pid)
+        pid, _, start = self.peer(self.AGY)["recorded"]["relay_pid"]
+        self.assertEqual((pid, start), (self.other.pid, self.b._started(self.other.pid)[0]))
+        self.assertTrue(start)
+        self.assertTrue(self.found()["relay_alive"])
+        # Same pid, written a moment ago, but another start: another process.
+        self.entry(relay_pid=self.other.pid, recorded={"relay_pid": [self.other.pid, time.time(), start + "0"]})
+        self.assertFalse(self.found()["relay_alive"])
+        self.b._update_peer(self.AGY, relay_pid=None)
+        self.assertEqual(self.peer(self.AGY)["recorded"], {})
+
+    def test_a_known_start_is_not_judged_by_the_clock(self):
+        """A paused virtual machine, or a clock set forward, moves every deduced start time."""
+        start = self.b._started(self.other.pid)[0]
+        self.entry(age=3600, relay_pid=self.other.pid,
+                   recorded={"relay_pid": [self.other.pid, time.time() - 3600, start]})
+        self.assertTrue(self.found()["relay_alive"])
+
+    def test_a_closed_cli_conversation_is_woken(self):
+        started = []
+        self.b._agy_bin = lambda: "agy"
+        self.b._pending = lambda address: 1
+        self.b._spawn_detached = lambda argv, log, env=None: started.append(argv[-2:])
+        self.addCleanup(self.load_bridge)
+        for field in ("relay_pid", "agy_pid"):
+            self.entry(age=3600, cli=True, **{field: self.other.pid})
+            self.b._wake_cli(self.AGY)
+        self.assertEqual(started, [["cli-run", self.CID]] * 2)
+        self.entry(cli=True, agy_pid=self.other.pid)  # really open: left to its own agy
+        self.b._wake_cli(self.AGY)
+        self.assertEqual(len(started), 2)
+
+    @unittest.skipUnless(WINDOWS, "Windows only")
+    def test_a_process_that_denies_access_is_not_ours(self):
+        self.assertTrue(self.b._alive(4), "System: alive, but access is denied")
+        self.entry(relay_pid=4)
+        self.assertFalse(self.found()["relay_alive"])
+
+    def test_the_relay_never_loads_ctypes(self):
+        """On Windows, agy can close the desktop of its relay: see _process_table."""
+        code = ("import os, sys; sys.path.insert(0, sys.argv[1]); import bridge\n"
+                "bridge._relay_loop = lambda me, agy_pid: (bridge._served(me, agy_pid), ('test', False))[1]\n"
+                "bridge.agy_relay(['--agy-pid', sys.argv[2]])\n"
+                "print('ctypes' in sys.modules, bridge._read_peer(sys.argv[3])['recorded'])")
+        self.write_peer("agy:55555555-5555-5555-5555-555555555555", conversation="55555555-5555-5555-5555-555555555555",
+                        agy_pid=self.other.pid, relay_pid=ME)
+        env = dict(self.env, ANTIGRAVITY_LS_ADDRESS="x", ANTIGRAVITY_CSRF_TOKEN="x", ANTIGRAVITY_CONVERSATION_ID=self.CID)
+        out = subprocess.run([sys.executable, "-c", code, os.path.dirname(BRIDGE), str(self.other.pid), self.AGY],
+                             env=env, capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("relay down: test", out.stdout)
+        if WINDOWS:
+            self.assertIn("False {", out.stdout)
 
 
 class AdoptStaleTest(PeerFiles):

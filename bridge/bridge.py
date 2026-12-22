@@ -47,6 +47,7 @@ Usage:
 import codecs
 import contextlib
 import json
+import math
 import os
 import re
 import shlex
@@ -85,6 +86,10 @@ PEER_BEAT_MISSES = 3
 # The period of a claude: entry that publishes no `beat`: every channel server, also those from
 # before `beat` existed, refreshes its entry this often.
 CLAUDE_BEAT_SECONDS = 60
+AGY_PIDS = ("pid", "relay_pid", "agy_pid")  # `pid`: the worker of agy:new-cli
+# A process started later than this after its pid was written in an agy entry is another one.
+# Room for a small clock correction between the start of a process and its registration.
+START_MARGIN = 60
 ARCHIVE_DAYS = 30
 LOG_MAX_BYTES = 10 * 1024 * 1024
 WINDOWS = os.name == "nt"
@@ -158,8 +163,10 @@ def utf8_stdio():
 
 
 # ---------------------------------------------------------------- processes
-# Linux reads /proc; Windows uses _winapi and, for the process table only, ctypes
+# Linux reads /proc; Windows uses _winapi and, for the process table and start times, ctypes
 # (standard library only).
+
+_ctypes_allowed = True  # agy_relay turns it off: see _process_table
 
 if WINDOWS:
     import _winapi
@@ -176,6 +183,33 @@ if WINDOWS:
             return _winapi.GetExitCodeProcess(handle) == 259  # STILL_ACTIVE
         finally:
             _winapi.CloseHandle(handle)
+
+    def _started(pid):
+        """(identity, clock time) of the start of process `pid`; (None, None) when unreadable.
+
+        Access denied gives an infinite time, later than any entry: it is a service or a system
+        process (151 of 337 here), never a relay or an agy that this user started.
+        """
+        try:
+            handle = _winapi.OpenProcess(0x1000, False, int(pid))
+        except OSError as e:
+            return None, math.inf if e.winerror == 5 else None
+        try:
+            if not _ctypes_allowed:
+                return None, None
+            import ctypes
+            from ctypes import wintypes
+            times = [wintypes.FILETIME() for _ in range(4)]
+            k32 = ctypes.WinDLL("kernel32")
+            k32.GetProcessTimes.argtypes = (wintypes.HANDLE,) + (ctypes.POINTER(wintypes.FILETIME),) * 4
+            if not k32.GetProcessTimes(handle, *map(ctypes.byref, times)):
+                return None, None
+        except ImportError:  # on a desktop that agy closed: see _process_table
+            return None, None
+        finally:
+            _winapi.CloseHandle(handle)
+        ticks = (times[0].dwHighDateTime << 32) + times[0].dwLowDateTime
+        return str(ticks), ticks / 1e7 - 11644473600  # 100 ns units since 1601
 
     def _process_table():
         """{pid: (parent pid, lowercase exe name)} for every running process.
@@ -228,6 +262,22 @@ if WINDOWS:
 else:
     def _alive(pid):
         return bool(pid) and os.path.exists(f"/proc/{pid}")
+
+    def _started(pid):
+        """(identity, clock time) of the start of process `pid`; (None, None) when unreadable.
+
+        The identity counts from the boot. The clock time is deduced, and moves when the clock is
+        set or a virtual machine (WSL) was paused: _running uses it only without an identity.
+        """
+        try:
+            with open(f"/proc/{pid}/stat") as f:
+                ticks = int(f.read().rsplit(")", 1)[1].split()[19])
+            with open("/proc/sys/kernel/random/boot_id") as f:
+                boot = f.read().strip()
+            age = time.clock_gettime(time.CLOCK_BOOTTIME) - ticks / os.sysconf("SC_CLK_TCK")
+        except (OSError, ValueError, IndexError, AttributeError):
+            return None, None
+        return f"{boot}/{ticks}", time.time() - age
 
     def _ancestor(*names):
         pid = os.getppid()
@@ -289,6 +339,8 @@ def _locked(path, wait=2.0, stale=10.0):
 def _update_peer(address, **fields):
     with _locked(_peer_file(address)):
         peer = _read_peer(address) or {"address": address}
+        if address.startswith("agy:"):
+            fields["recorded"] = _record_pids(peer, fields)
         peer.update(fields, last_seen=time.time())
         tmp = f"{_peer_file(address)}.{os.getpid()}.tmp"
         with open(tmp, "w", encoding="utf-8") as f:
@@ -297,13 +349,57 @@ def _update_peer(address, **fields):
     return peer
 
 
+def _record_pids(peer, fields):
+    """{field: [pid, when it was written, start of the process]} for the agy entry `peer`, about to
+    be updated with `fields`: what _running needs to tell a process from a later one with its pid."""
+    known, recorded = peer.get("recorded") or {}, {}
+    for field in AGY_PIDS:
+        if field in fields:
+            pid, at = fields[field], time.time()
+            start = _started(pid)[0] if pid else None
+        else:
+            pid, at, start = _recorded(peer, field)  # kept: this update proves nothing about it
+        if pid:
+            recorded[field] = [pid, at, start]
+    return recorded
+
+
+def _recorded(peer, field):
+    """(pid, when it was written, start of the process or None) of a pid field of an agy entry."""
+    pid = peer.get(field)
+    known = (peer.get("recorded") or {}).get(field)
+    if known and known[0] == pid:
+        return tuple(known)
+    return pid, peer.get("last_seen"), None  # written by an older version, or by its relay still running
+
+
+def _running(peer, field):
+    """Whether the process that `peer` names in `field` still runs.
+
+    For an agy entry, a later process that got the same pid does not count: a relay stopped by a
+    reboot came back to life under the pid of another program, and messages to it had no reader.
+    Unreadable start: judged by the pid alone. `claude:` and `ext:` entries always are, here;
+    _missed_beats covers the first.
+    """
+    pid = peer.get(field)
+    if not _alive(pid):
+        return False
+    if not str(peer.get("address", "")).startswith("agy:"):
+        return True
+    _, at, start = _recorded(peer, field)
+    identity, when = _started(pid)
+    if start and identity:
+        return start == identity
+    return when is None or at is None or when <= at + START_MARGIN
+
+
 def _missed_beats(peer):
     """True when `peer` publishes a valid `beat` and has missed PEER_BEAT_MISSES of them.
 
     Without a valid `beat` (a positive number), a `claude:` entry is held to CLAUDE_BEAT_SECONDS:
     judged by its pid alone, a session closed weeks ago came back to life once Windows gave its
     pid to another program, and messages to it were lost. `ext:` watchers and agy entries write
-    no `beat` and are not refreshed on a timer: they keep the older rule.
+    no `beat` and are not refreshed on a timer: see _running.
     """
     beat = peer.get("beat")
     if isinstance(beat, bool) or not isinstance(beat, (int, float)) or not beat > 0:
@@ -351,9 +447,9 @@ def peers(kind=None, days=RECENT_DAYS):
         if peer.get("conversation"):
             alias = next((a.split(":", 1)[1] for a in peer.get("aliases", ()) if a.startswith("agy:")), None)
             peer["name"] = _agy_title(peer["conversation"]) or peer.get("title") or alias
-        peer["relay_alive"] = _alive(peer.get("relay_pid"))
-        pid = peer.get("pid") or peer.get("agy_pid")
-        peer["process_alive"] = _alive(pid) if pid else None
+        peer["relay_alive"] = _running(peer, "relay_pid")
+        field = "pid" if peer.get("pid") else "agy_pid"
+        peer["process_alive"] = _running(peer, field) if peer.get(field) else None
         if _missed_beats(peer):
             peer["process_alive"] = False  # killed without cleanup, frozen, or its pid reused
         fresh = time.time() - peer.get("last_seen", 0) < PEER_STALE_SECONDS
@@ -1050,7 +1146,7 @@ def agy_hook(event):
     if payload.get("workspacePaths"):
         fields["workspace"] = payload["workspacePaths"][0]
     peer = _update_peer(me, **fields)
-    relay_alive = _alive(peer.get("relay_pid")) or (bool(agy_pid) and _attach_relay(me, agy_pid))
+    relay_alive = _running(peer, "relay_pid") or (bool(agy_pid) and _attach_relay(me, agy_pid))
 
     if event == "SessionStart":
         if not WINDOWS:  # on Windows a process left behind by agy's hook may fail to load native modules
@@ -1362,7 +1458,7 @@ def _host_peers(agy_pid):
 def _host_relay(agy_pid):
     """Pid of a live relay serving a conversation of the agy process `agy_pid`, or None."""
     for peer in _host_peers(agy_pid):
-        if _alive(peer.get("relay_pid")):
+        if _running(peer, "relay_pid"):
             return peer["relay_pid"]
     return None
 
@@ -1393,7 +1489,7 @@ def ensure_relay():
     cascade = _require_agy_env()
     me = f"agy:{cascade}"
     peer = _read_peer(me) or {}
-    if _alive(peer.get("relay_pid")):
+    if _running(peer, "relay_pid"):
         print(f"relay already running for {me} (pid {peer['relay_pid']})")
         return
     agy_pid = _agy_ancestor()
@@ -1580,6 +1676,8 @@ def agy_relay(args):
     if _is_language_server(agy_pid) and os.environ.get("ANTIGRAVITY_APP_DATA_DIR"):
         with open(_path("state", f"host-{agy_pid}.json"), "w", encoding="utf-8") as f:
             json.dump({"data_dir": _data_dir_path(os.environ["ANTIGRAVITY_APP_DATA_DIR"])}, f)
+    global _ctypes_allowed
+    _ctypes_allowed = False
     _update_peer(me, conversation=cascade, relay_pid=os.getpid(), agy_pid=agy_pid, gone=False)
     print(f"{_now()} relay up pid={os.getpid()} agy={agy_pid} address={me}", flush=True)
     reason, gone = _relay_loop(me, agy_pid)
@@ -1592,11 +1690,15 @@ def agy_relay(args):
 
 def _served(me, agy_pid):
     """Addresses this relay delivers to: its own conversation, plus the other
-    conversations of its agy process that no other live relay serves."""
+    conversations of its agy process that no other live relay serves.
+
+    On Windows the relay cannot read start times (_ctypes_allowed). A dead relay whose pid went to
+    another program of this user then looks alive here, until the next hook of that conversation
+    gives it this relay."""
     served = [me]
     for peer in _host_peers(agy_pid) if agy_pid else []:
         address = f"agy:{peer['conversation']}"
-        if address != me and (peer.get("relay_pid") == os.getpid() or not _alive(peer.get("relay_pid"))):
+        if address != me and (peer.get("relay_pid") == os.getpid() or not _running(peer, "relay_pid")):
             served.append(address)
     return served
 
@@ -1921,7 +2023,7 @@ def _wake_cli(address):
     """Start cli-run for `address` if it is a sleeping agy CLI conversation with messages."""
     peer = _read_peer(address) or {}
     if (peer.get("cli") and peer.get("conversation") and _pending(address) and _agy_bin()
-            and not _alive(peer.get("relay_pid")) and not _alive(peer.get("agy_pid"))):
+            and not _running(peer, "relay_pid") and not _running(peer, "agy_pid")):
         _spawn_detached([sys.executable, "-u", SCRIPT, "cli-run", peer["conversation"]],
                         f"cli-{peer['conversation']}.log")
 
@@ -1959,14 +2061,14 @@ def cli_run(cascade):
     me = f"agy:{cascade}"
     with _locked(_path("state", f"cli-{cascade}"), wait=1.0):
         peer = _read_peer(me) or {}
-        if _alive(peer.get("relay_pid")) or _alive(peer.get("agy_pid")):
+        if _running(peer, "relay_pid") or _running(peer, "agy_pid"):
             return  # served already
         _update_peer(me, relay_pid=os.getpid())  # the hooks of agy -p then skip the relay reminder
     failures = {}
     try:
         while True:
             time.sleep(POLL_SECONDS)  # let a burst of messages go in one turn
-            if _alive((_read_peer(me) or {}).get("agy_pid")):
+            if _running(_read_peer(me) or {}, "agy_pid"):
                 return  # an agy CLI opened the conversation: its hooks and relay take over
             claimed = claim(me)
             if not claimed:
@@ -1995,7 +2097,7 @@ def cli_run(cascade):
 def cli_new():
     """Start one agy CLI conversation per message sent to agy:new-cli, then exit."""
     with _locked(_path("state", "cli-new"), wait=0.5):
-        if _alive((_read_peer(NEW_CLI) or {}).get("pid")):
+        if _running(_read_peer(NEW_CLI) or {}, "pid"):
             return
         _update_peer(NEW_CLI, pid=os.getpid(), gone=True)  # never listed: only marks the running worker
     try:

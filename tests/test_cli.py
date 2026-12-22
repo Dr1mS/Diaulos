@@ -3,6 +3,8 @@ index, delivery with agy -p through cli-run, and agy:new-cli. Not on Windows (th
 is a Python script found through PATH)."""
 import json
 import os
+import subprocess
+import time
 import unittest
 
 from helpers import BRIDGE, FAKES, WINDOWS, BridgeTest, wait_for, write_index
@@ -64,6 +66,21 @@ class CliTest(BridgeTest):
                         self.state(f"cli-{OLD}.log"))
         self.assertTrue(wait_for(lambda: self.peer(f"agy:{OLD}").get("relay_pid") is None, 10),
                         "cli-run must step aside when done")
+
+    def test_a_reused_pid_does_not_block_the_wake(self):
+        self.listing()  # registers the conversation
+        other = subprocess.Popen(["sleep", "120"])
+        self.addCleanup(other.wait)
+        self.addCleanup(other.kill)
+        path = os.path.join(self.bridge_home, "peers", f"agy-{OLD}.json")
+        with open(path, encoding="utf-8") as f:
+            entry = json.load(f)
+        entry.pop("recorded", None)  # as the older version left it, before the reboot
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(dict(entry, relay_pid=other.pid, agy_pid=other.pid, last_seen=time.time() - 3600), f)
+        self.send(f"agy:{OLD}", "wake up")
+        self.assertTrue(self.wait_inbox("claude"), self.state(f"cli-{OLD}.log"))
+        self.assertEqual(len(self.agy_runs()), 1)
 
     def test_an_exact_title_reaches_an_old_conversation(self):
         self.send("agy:Ancient CLI", "still there?")

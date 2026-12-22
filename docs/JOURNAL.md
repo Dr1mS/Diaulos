@@ -401,6 +401,11 @@ Le 22 décembre 2026, sous Windows, entre deux sessions du même dossier, `claud
   - l'option du canal prend une liste : écrite avec une espace, elle avalait le prompt de `claude "mon prompt"`. Les lanceurs l'écrivent avec `=` ;
   - `claude:harnais-52`, fermée le 31 octobre, était de nouveau listée, car Windows avait donné son pid à Firefox. Les fiches sans `beat` suivent maintenant la même règle que les autres ;
   - `claude:diaulos-test` était refusé alors que `Diaulos-test` tournait.
+- **Même défaut côté agy, trouvé par `Diaulos-test`** : « French Greeting », fiche du 18 octobre, était listée avec un relais vivant. Son pid, 11120, appartenait à `wsl.exe`, démarré le matin même.
+  - `last_seen` ne suffit pas pour en juger : un hook le rafraîchit sans rien prouver du relais. La fiche note donc, pour chaque pid, quand il a été écrit et le démarrage du processus.
+  - Sous Linux, la date de démarrage se déduit de l'horloge et se décale si une machine virtuelle est mise en pause : on y compare l'identité (boot et ticks), pas la date.
+  - Sous Windows, 151 processus sur 337 refusent l'accès, tous des services ou des processus système : un pid illisible n'est pas à nous.
+  - `ctypes` sur un bureau fermé donne une simple `ImportError` (essai avec un bureau créé puis fermé). Le relais ne le charge toujours pas.
 - **Comparaison avec `SendMessage`** (un essai par voie) : 0,02 à 0,03 s de livraison, contre 0,2 à 0,9 s par le pont, dont la boîte est lue chaque seconde. La balise de `SendMessage` n'a ni identifiant ni heure d'envoi, mais elle rappelle à chaque message que l'expéditeur n'est pas l'utilisateur. D'où l'attribut `note`.
 - **Échappement** : dans la transcription, Claude Code écrit `<\/channel>` pour un `</channel>` du corps et `&quot;` pour un guillemet de `from`. Le pont n'a donc pas à le faire. Essai fait pendant un tour, pas sur une session inactive.
 - **Écarté : un accusé « pris en charge »** dans la réponse de `send`. Il serait parfois faux : deux sessions `claude -p` lancées avec le canal ont vidé leur boîte, et Claude a répondu qu'il n'avait reçu aucun message. `send` dit seulement où le message attend et ce qui réveille le destinataire.
