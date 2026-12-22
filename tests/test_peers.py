@@ -150,6 +150,27 @@ class HeartbeatTest(PeerFiles):
         self.assertLess(time.time() - entry["last_seen"], 30)
 
 
+class OldCodeTest(PeerFiles):
+
+    def described(self, **fields):
+        b = self.load_bridge()
+        self.write_peer("claude:api", pid=ME, beat=60, **fields)
+        return b.describe(b.peers("claude")[0])
+
+    def test_an_entry_without_code_comes_from_an_older_version(self):
+        self.assertIn("old bridge code", self.described())
+        self.assertIn("old bridge code", self.described(code="0.4.0"))
+
+    def test_an_unreadable_folder_is_not_called_old(self):
+        self.assertNotIn("old bridge code", self.described(code={"folder": os.path.join(self.tmp, "gone"), "mark": "x"}))
+        self.assertNotIn("old bridge code", self.described(code={"folder": os.path.dirname(BRIDGE), "mark": None}))
+
+    def test_only_claude_sessions_are_marked(self):
+        b = self.load_bridge()
+        self.write_peer("ext:bot", pid=ME)
+        self.assertNotIn("old bridge code", b.describe(b.peers("ext")[0]))
+
+
 class ReusedPidTest(PeerFiles):
     """An agy entry names a relay or an agy that stopped, and another process now has its pid."""
 

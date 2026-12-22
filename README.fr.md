@@ -36,19 +36,21 @@ claude › agy a trouvé 2 problèmes. J'ai corrigé la vérification du None ; 
 
 ## Pourquoi Diaulos
 
-|  | **Diaulos** | Boîtes aux lettres MCP | Orchestrateurs tmux | Équipes d'agents Claude Code |
-|---|---|---|---|---|
-| Réveille une session inactive | ✅ nativement (canal MCP, language server d'agy) | ❌ les agents doivent relever leur boîte | ⚠️ en tapant dans le terminal | ✅ |
-| Claude **et** Gemini | ✅ | ✅ | ⚠️ certains | ❌ Claude seulement |
-| Relie les sessions que vous avez déjà ouvertes | ✅ | ✅ | ❌ lance les siennes | ❌ lance les siennes |
-| Joint une conversation agy CLI fermée | ✅ `agy -p` | ❌ | ❌ | — |
-| Entre machines, chiffré de bout en bout | ✅ aucun port ouvert, sans SSH, sans compte | ⚠️ transport HTTP, pas de chiffrement de bout en bout intégré | ❌ | ❌ |
-| Windows | ✅ (fonctions Desktop : Linux seulement) | ✅ | WSL seulement | ✅ |
-| Dépendances | bibliothèque standard Python (+ `cryptography` entre machines) | un serveur MCP et sa base de données | tmux | intégré à Claude Code |
+|  | **Diaulos** | Boîtes aux lettres MCP | Orchestrateurs tmux | `SendMessage` de Claude Code | Équipes d'agents Claude Code |
+|---|---|---|---|---|---|
+| Réveille une session inactive | ✅ nativement (canal MCP, language server d'agy) | ❌ les agents doivent relever leur boîte | ⚠️ en tapant dans le terminal | ✅ | ✅ |
+| Claude **et** Gemini | ✅ | ✅ | ⚠️ certains | ❌ Claude seulement | ❌ Claude seulement |
+| Relie les sessions que vous avez déjà ouvertes | ✅ | ✅ | ❌ lance les siennes | ✅ | ❌ lance les siennes |
+| Joint une conversation agy CLI fermée | ✅ `agy -p` | ❌ | ❌ | — | — |
+| Entre machines, chiffré de bout en bout | ✅ aucun port ouvert, sans SSH, sans compte | ⚠️ transport HTTP, pas de chiffrement de bout en bout intégré | ❌ | ⚠️ vos propres sessions, par Remote Control (connexion claude.ai) | ❌ |
+| Windows | ✅ (fonctions Desktop : Linux seulement) | ✅ | WSL seulement | ✅ | ✅ |
+| Dépendances | bibliothèque standard Python (+ `cryptography` entre machines) | un serveur MCP et sa base de données | tmux | intégré à Claude Code | intégré à Claude Code |
+
+**Seulement Claude Code, et seulement vos propres sessions ? Vous n'avez peut-être pas besoin de Diaulos.** Claude Code sait maintenant [envoyer des messages d'une session à l'autre](https://code.claude.com/docs/en/cross-session-messaging) : Claude trouve vos sessions ouvertes, leur écrit avec `SendMessage`, et une session inactive reprend la main d'elle-même, sans rien installer. Diaulos sert à ce que cette fonction ne fait pas : agy et Mistral Vibe, les conversations agy et vibe fermées, vos propres programmes (`ext:<nom>`), et la machine d'une autre personne.
 
 Une session n'est réveillée **que lorsqu'un message l'attend**, et les messages arrivés ensemble lui sont livrés en un seul tour. À l'usage, l'auteur a constaté bien moins de réveils, et environ deux fois moins de tokens, qu'avec les équipes d'agents de Claude Code pour un travail comparable. Ce n'est pas encore mesuré : l'[état de l'art](docs/ETAT-DE-L-ART.md) propose un protocole pour le faire, et compare Diaulos à 13 projets et protocoles.
 
-<sub>Colonnes à jour en novembre 2026. Boîtes aux lettres MCP : mcp_agent_mail, postal-mcp. Orchestrateurs tmux : swarmux, Tmux-Orchestrator, AgentMux. Détails et liens dans l'état de l'art.</sub>
+<sub>Colonnes à jour en novembre 2026 ; `SendMessage` au 22 décembre 2026, Claude Code 2.1.355, d'après sa documentation. Boîtes aux lettres MCP : mcp_agent_mail, postal-mcp. Orchestrateurs tmux : swarmux, Tmux-Orchestrator, AgentMux. Détails et liens dans l'état de l'art.</sub>
 
 ## Fonctionnalités
 
@@ -109,7 +111,7 @@ Ensuite :
 
 **Mistral Vibe installée ou mise à jour après Diaulos ?** Relancez l'installeur : il saute vibe quand il ne trouve ni `vibe` ni `~/.vibe`, et en dessous de vibe 3 il dit « Diaulos needs Mistral Vibe 3 or later ».
 
-**Mise à jour :** `git pull`, puis relancez l'installeur avec les mêmes options, et redémarrez vos sessions. Une session lancée avant la mise à jour garde l'ancien code.
+**Mise à jour :** `git pull`, puis relancez l'installeur avec les mêmes options, et redémarrez vos sessions. Une session lancée avant la mise à jour garde l'ancien code ; `list` signale une telle session Claude par `old bridge code`.
 
 **Désinstallation :** `./uninstall.sh` (`.\uninstall.ps1` sous Windows) ; ajoutez `--purge` (`-Purge`) pour supprimer aussi les boîtes aux lettres et les clés des machines appairées. Si vous avez créé une unité systemd ou une tâche planifiée pour la passerelle, supprimez-la aussi.
 

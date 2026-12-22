@@ -141,7 +141,7 @@ if [ "$SHELL_WRAPPER" = 1 ]; then
 fi
 
 echo
-echo "Done. Restart agy sessions so they load the new hooks."
+echo "Done. Restart open Claude Code and agy sessions: until then they keep the old code and hooks."
 if [ -d "$VIBE_DIR/plugins/diaulos" ]; then
   if [ "$SHELL_WRAPPER" = 1 ]; then
     echo "Restart open vibe TUIs; in a new terminal, plain \`vibe\` opens with the Diaulos relay."

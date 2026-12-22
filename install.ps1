@@ -163,7 +163,7 @@ if ($Shell) {
 }
 
 Write-Host ''
-Write-Host 'Done. Restart agy sessions so they load the new hooks.'
+Write-Host 'Done. Restart open Claude Code and agy sessions: until then they keep the old code and hooks.'
 if (Test-Path (Join-Path $VibeHome 'plugins\diaulos')) {
     Write-Host "Restart open vibe TUIs. Open vibe with $BridgeHome\vibe-diaulos.cmd so messages wake it (not tried on Windows)."
 } else {

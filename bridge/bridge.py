@@ -46,6 +46,7 @@ Usage:
 """
 import codecs
 import contextlib
+import hashlib
 import json
 import math
 import os
@@ -685,6 +686,31 @@ def _agy_peers():
     return peers("agy")
 
 
+def code_mark(folder):
+    """Fingerprint of the files that a Claude session keeps in memory, or None if unreadable."""
+    digest = hashlib.sha256()
+    try:
+        for name in ("bridge.py", "mcp_channel.py"):
+            with open(os.path.join(folder, name), "rb") as f:
+                digest.update(f.read())
+    except OSError:
+        return None
+    return digest.hexdigest()[:16]
+
+
+def _old_code(peer):
+    """Whether a live `claude:` session runs bridge code that was replaced on disk since it started.
+
+    mcp_channel.py publishes `code`: its folder, and the fingerprint of the files it loaded. It alone
+    writes these entries, so one without `code` comes from a version older than this check.
+    """
+    code = peer.get("code")
+    if not isinstance(code, dict):
+        return True
+    now = code_mark(str(code.get("folder")))
+    return bool(now and code.get("mark")) and now != code["mark"]
+
+
 def describe(peer):
     if peer["address"].startswith("vibe:"):
         label = peer.get("name") or re.sub(r'[\s"]+', " ", peer.get("title") or "").strip()[:60]
@@ -698,7 +724,9 @@ def describe(peer):
         when = time.strftime("%H:%M", time.localtime(peer["roster_at"])) if peer.get("roster_at") else "?"
         return f"{peer['address']}{name}  on machine {peer['remote']} (announced {when})"
     name = f"  \"{peer['name']}\"" if peer.get("name") else ""
-    return f"{peer['address']}{name}  {peer.get('workspace', '?')}  {_how(peer)}"
+    old = "  (old bridge code: tell your user to restart this session)" if (
+        peer["address"].startswith("claude:") and _old_code(peer)) else ""
+    return f"{peer['address']}{name}  {peer.get('workspace', '?')}  {_how(peer)}{old}"
 
 
 def _how(peer):

@@ -36,19 +36,21 @@ claude › agy found 2 issues. I fixed the None check; want me to add the missin
 
 ## Why Diaulos
 
-|  | **Diaulos** | MCP mailboxes | tmux orchestrators | Claude Code agent teams |
-|---|---|---|---|---|
-| Wakes an idle session | ✅ native (MCP channel, agy language server) | ❌ agents must check their inbox | ⚠️ by typing into the terminal | ✅ |
-| Claude **and** Gemini | ✅ | ✅ | ⚠️ some | ❌ Claude only |
-| Connects the sessions you already have open | ✅ | ✅ | ❌ it launches its own | ❌ it launches its own |
-| Reaches a closed agy CLI conversation | ✅ `agy -p` | ❌ | ❌ | — |
-| Across machines, end-to-end encrypted | ✅ no open port, no SSH, no account | ⚠️ HTTP transport, no E2EE built in | ❌ | ❌ |
-| Windows | ✅ (Desktop features: Linux only) | ✅ | WSL only | ✅ |
-| Dependencies | Python stdlib (+ `cryptography` across machines) | an MCP server and its database | tmux | built into Claude Code |
+|  | **Diaulos** | MCP mailboxes | tmux orchestrators | Claude Code `SendMessage` | Claude Code agent teams |
+|---|---|---|---|---|---|
+| Wakes an idle session | ✅ native (MCP channel, agy language server) | ❌ agents must check their inbox | ⚠️ by typing into the terminal | ✅ | ✅ |
+| Claude **and** Gemini | ✅ | ✅ | ⚠️ some | ❌ Claude only | ❌ Claude only |
+| Connects the sessions you already have open | ✅ | ✅ | ❌ it launches its own | ✅ | ❌ it launches its own |
+| Reaches a closed agy CLI conversation | ✅ `agy -p` | ❌ | ❌ | — | — |
+| Across machines, end-to-end encrypted | ✅ no open port, no SSH, no account | ⚠️ HTTP transport, no E2EE built in | ❌ | ⚠️ your own sessions, through Remote Control (claude.ai sign-in) | ❌ |
+| Windows | ✅ (Desktop features: Linux only) | ✅ | WSL only | ✅ | ✅ |
+| Dependencies | Python stdlib (+ `cryptography` across machines) | an MCP server and its database | tmux | built into Claude Code | built into Claude Code |
+
+**Only Claude Code, and only your own sessions? You may not need Diaulos.** Claude Code now has [messaging between sessions](https://code.claude.com/docs/en/cross-session-messaging) built in: Claude finds your open sessions, writes to them with `SendMessage`, and an idle one takes its turn by itself, with nothing to install. Diaulos is for what it does not do: agy and Mistral Vibe, agy and vibe conversations that are closed, your own programs (`ext:<name>`), and another person's machine.
 
 A session is woken **only when a message is waiting for it**, and messages that arrive together are delivered in a single turn. The author has observed far fewer wake-ups, and about half the tokens, compared with Claude Code agent teams on comparable work. This is not measured yet: the [state of the art](docs/ETAT-DE-L-ART.md) (French) proposes a protocol to measure it, and compares Diaulos with 13 projects and protocols.
 
-<sub>Columns as of November 2026. MCP mailboxes: mcp_agent_mail, postal-mcp. tmux orchestrators: swarmux, Tmux-Orchestrator, AgentMux. Details and links in the state of the art.</sub>
+<sub>Columns as of November 2026; `SendMessage` as of 22 December 2026, Claude Code 2.1.355, from its documentation. MCP mailboxes: mcp_agent_mail, postal-mcp. tmux orchestrators: swarmux, Tmux-Orchestrator, AgentMux. Details and links in the state of the art.</sub>
 
 ## Features
 
@@ -109,7 +111,7 @@ Then:
 
 **Installed or updated Mistral Vibe after Diaulos?** Run the installer again: it skips vibe when it finds neither `vibe` nor `~/.vibe`, and below vibe 3 it says "Diaulos needs Mistral Vibe 3 or later".
 
-**Updating:** `git pull`, then run the installer again with the same options, and restart your sessions. A session started before the update keeps the old code.
+**Updating:** `git pull`, then run the installer again with the same options, and restart your sessions. A session started before the update keeps the old code; `list` marks such a Claude session with `old bridge code`.
 
 **Removing:** `./uninstall.sh` (`.\uninstall.ps1` on Windows); add `--purge` (`-Purge`) to also delete the mailboxes and the keys of paired machines. If you created a systemd unit or a scheduled task for the gateway, remove it too.
 

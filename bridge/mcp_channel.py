@@ -31,6 +31,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bridge  # noqa: E402  (bridge.py ships next to this file)
 
 SERVER_NAME = "agent-bridge"
+# Published in the peer entry, so that `list` can tell a session that kept the code of before an
+# update. Read right after the import: what this process has in memory.
+CODE = {"folder": os.path.dirname(os.path.abspath(__file__))}
+CODE["mark"] = bridge.code_mark(CODE["folder"])
 # Linux: claude is the direct parent. Windows: a launcher may sit in between.
 CLAUDE_PID = (bridge._ancestor("claude") if bridge.WINDOWS else None) or os.getppid()
 # Heartbeat period, published in the peer entry as `beat`: `peers()` drops an entry that
@@ -129,7 +133,7 @@ def _claude_entries():
 def heartbeat(me):
     """Refresh this session's peer entry; `beat` tells readers how often to expect it."""
     bridge._update_peer(me, pid=CLAUDE_PID, workspace=os.getcwd(),
-                        aliases=sorted(_aliases - {me}), beat=BEAT_SECONDS)
+                        aliases=sorted(_aliases - {me}), beat=BEAT_SECONDS, code=CODE)
 
 
 def current_address():
