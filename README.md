@@ -354,6 +354,7 @@ Diaulos lets agents act on what they receive. Read this before connecting anythi
 
 - Linux, Claude Code 2.1.301, agy 1.4.9 (language server 1.4.0, Gemini 3.8 Flash): messaging and waking idle sessions with the agy CLI, Antigravity Desktop and Antigravity IDE; on Desktop, the shared relay, the auto-relay, a conversation not loaded since launch and `agy:new`; with the agy CLI, a closed terminal and `agy:new-cli`. Not verified yet: the newer Desktop features on the IDE, and the listening `Stop` hook on Desktop and IDE.
 - Windows 11, Claude Code 2.1.296, agy (language server 1.4.0), Python 3.14: hooks, relay waking an idle agy, MCP channel waking an interactive Claude session, and messages both ways.
+- Windows 11, Claude Code 2.1.355 (2026-12-22): two sessions started with a plain `claude`, waking each other through their session inbox. Not tried yet: the session inbox with a real Claude Code on Linux (the test suite covers it with a fake one), and in a session that bypasses permissions.
 - Mistral Vibe (2026-11-13): Linux, vibe 3.1.2 with `devstral-small`: the plugin and its tools; `vibe-diaulos` and the routing of the non-TUI uses; waking an idle TUI, before and after the first prompt; a message during a running turn; the sender and text shown on screen; typing, Esc and simultaneous sends during a delivered turn; Ctrl+C, closing the terminal and a killed relay; `/clear`, `/branch` and `--resume`; the relay log. `vibe-run` and `vibe:new` ran against a stand-in `vibe` only. Not tried yet: Windows (nothing of the vibe part ran there).
 - Other machines (2026-11-06): a Linux machine and a second computer on another network, paired through ntfy.sh, a Claude Code session on each side: a refusal and its notice, then a message and its reply. Not verified yet: the gateway on a real Windows machine (the test suite passes on Windows in CI).
 
@@ -361,7 +362,7 @@ Diaulos lets agents act on what they receive. Read this before connecting anythi
 
 Claude Code and agy share no protocol, so Diaulos uses a file mailbox in `~/.agent-bridge/` plus the extension points each tool offers. While agy is working, a hook injects the message before its next model call; when it is idle, one of these paths wakes it:
 
-<p align="center"><img src="docs/images/architecture.svg" alt="Senders write to the ~/.agent-bridge mailbox; Claude is woken by its MCP channel, agy by its language server or agy -p, and remote messages go through the gateway" width="900"></p>
+<p align="center"><img src="docs/images/architecture.svg" alt="Senders write to the ~/.agent-bridge mailbox; Claude is woken by its session inbox or its MCP channel, agy by its language server or agy -p, and remote messages go through the gateway" width="900"></p>
 
 A reader claims a message atomically by moving it to `archive/`, so two readers never get the same one. If the delivery fails, the message goes back to the inbox and is retried; a reader killed in mid-delivery can lose it. An open vibe TUI gets the message from the Diaulos relay between the TUI and vibe's app server, as vibe's own "message from another session"; a closed one through print mode, `vibe --prompt-file … --resume`. Every detail, including the full list of what the installer changes, is in [docs/INTERNALS.md](docs/INTERNALS.md).
 

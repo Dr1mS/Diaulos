@@ -54,7 +54,7 @@
   <g font-size="13">
     <rect x="652" y="102" width="276" height="52" rx="10" fill="url(#box)" stroke="#d97757"/>
     <text x="668" y="125" fill="#e6edf3" font-weight="700">Claude, idle</text>
-    <text x="668" y="143" fill="#8b949e">MCP channel pushes the message</text>
+    <text x="668" y="143" fill="#8b949e">its inbox or the MCP channel</text>
     <rect x="652" y="170" width="276" height="52" rx="10" fill="url(#box)" stroke="#58a6ff"/>
     <text x="668" y="193" fill="#e6edf3" font-weight="700">agy, idle</text>
     <text x="668" y="211" fill="#8b949e">relay → its language server starts a turn</text>

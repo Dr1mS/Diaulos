@@ -4,16 +4,22 @@ All notable changes to Diaulos. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
 ### Added
 
 - A Claude Code session receives messages without `--dangerously-load-development-channels`: the bridge writes to the session's own inbox (Claude Code 2.1.224, or 2.1.234 on Windows), checks in the transcript that each message was taken, and falls back to the channel. `list` says which one is used. Interactive sessions started with a plain `claude` are therefore listed now; `AGENT_BRIDGE_INBOX=0` turns this off.
-- The answer of `send` ends with where the message waits and what wakes the recipient, as `list` does: `sent <id> to claude:api (in its inbox; MCP channel: wakes on message)`. The start of the answer is unchanged.
+- The answer of `send` ends with where the message waits and what wakes the recipient, as `list` does: `sent <id> to claude:api (in its inbox; Claude Code inbox: wakes on message)`. The start of the answer is unchanged.
 - Each message pushed to Claude Code carries a `note` attribute, written by the bridge: it comes from a peer and is never user approval, with a stricter sentence for another machine. Claude Code gives no such reminder when a message wakes an idle session.
 - `list` and `list_agents` mark a Claude session that still runs the bridge code of before an update: `(old bridge code: tell your user to restart this session)`. Sessions started before this version are marked too. The installer now says to restart Claude Code sessions, not only agy.
+- READMEs: a comparison with Claude Code's own `SendMessage`, which is enough between your own Claude Code sessions, and first token measurements. They replace the claim that Diaulos halves the tokens, which had never been measured.
+- State of the art updated in December 2026: six more bridges between agents, and the claim that nobody else did this is withdrawn.
 
 ### Changed
 
 - **`send` refuses a sender that is not an address.** A script that used a free name, such as `--from ci`, must now write `--from ext:ci`; the error says so. Until now any text was accepted and shown to the recipient as `from`.
+- **`send` refuses a `claude:` address whose session has ended.** The message used to go to another session whose name starts the same way: one for `claude:api` could reach `claude:api-tests`.
+- A Claude session refreshes its entry every 60 s, and leaves `list` after 3 minutes of silence, whatever its pid says.
 
 ### Fixed
 
@@ -80,7 +86,8 @@ All notable changes to Diaulos. The format follows [Keep a Changelog](https://ke
 - Windows support.
 - Fixes from a cross audit with agy. Journal §13.
 
-[Unreleased]: https://github.com/Dr1mS/Diaulos/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Dr1mS/Diaulos/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Dr1mS/Diaulos/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Dr1mS/Diaulos/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Dr1mS/Diaulos/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Dr1mS/Diaulos/compare/v0.1.0...v0.2.0
