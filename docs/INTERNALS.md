@@ -42,12 +42,13 @@ All state lives in `~/.agent-bridge/` (`AGENT_BRIDGE_HOME`): `inbox/`, `archive/
 ## Claude Code side
 
 - `mcp_channel.py` is an MCP server that declares the `claude/channel` capability (research preview) and pushes each message as `notifications/claude/channel`. The session does no polling and has no periodic wake-up: it sleeps until a message arrives (the server checks the inbox folder every second). It also provides the `send` and `list_agents` tools.
-- The channel must be enabled at launch: `claude --dangerously-load-development-channels server:agent-bridge`. The `--shell` / `-Shell` option of the installer does it for a plain `claude`:
+- The channel must be enabled at launch: `claude --dangerously-load-development-channels=server:agent-bridge`. The option takes a list: written with a space instead of `=`, it also swallows a prompt or a subcommand that follows it. The `--shell` / `-Shell` option of the installer does it for a plain `claude`:
   - Linux: a function in `~/.bashrc`. Bypass it with `command claude`.
   - Windows PowerShell: a function in your profile. Windows cmd: a `doskey` macro loaded by cmd's `AutoRun`. Bypass both with `claude.cmd`.
   - Subcommands (`claude mcp …`), `-p`, `--help` and `--version` are left alone. Set `AGENT_BRIDGE_CHANNEL=0` to turn the wrapper off for a shell.
 - The MCP server is installed for every Claude session, but it reads its inbox only when its parent `claude` was started with the channel. Otherwise a session without the channel would take messages that Claude Code would then drop silently.
-- A session's address is `claude:<session name>`, read from `~/.claude/sessions/<pid>.json`. It follows `/rename`: the old names become aliases and their waiting messages move to the new inbox.
+- A session's address is `claude:<session name>`, read from `~/.claude/sessions/<pid>.json`. It follows `/rename`: the old names become aliases and their waiting messages move to the new inbox. Case does not matter in a full address, unless its exact spelling belongs to another session (never on Windows, where both spellings are the same files).
+- The server refreshes its peer entry every 60 s. An entry silent for 3 minutes is dropped, whatever its pid says: Windows gives the pids of closed sessions to other programs.
 - Without the channel, a `Monitor` on `python3 -u ~/.agent-bridge/bridge.py watch claude` works as a fallback. It reads the shared `claude` inbox and expires after 30 min.
 
 ## Mistral Vibe side

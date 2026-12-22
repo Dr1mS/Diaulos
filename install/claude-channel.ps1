@@ -8,8 +8,9 @@ function claude {
     # The real claude: the npm script or the executable, never this function.
     $real = Get-Command claude -CommandType ExternalScript, Application -ErrorAction Stop | Select-Object -First 1
     if ($env:AGENT_BRIDGE_CHANNEL -eq '0') { & $real @args; return }
-    $subcommands = 'agents', 'attach', 'auth', 'auto-mode', 'doctor', 'gateway', 'import', 'install', 'logs',
-        'mcp', 'plugin', 'plugins', 'purge', 'respawn', 'rm', 'setup-token', 'stop', 'ultrareview', 'update'
+    $subcommands = 'accept-program', 'agents', 'attach', 'auth', 'auto-mode', 'daemon', 'doctor', 'gateway', 'import',
+        'install', 'kill', 'logs', 'mcp', 'plugin', 'plugins', 'project', 'purge', 'rc',
+        'remote', 'remote-control', 'respawn', 'rm', 'sandbox', 'setup-token', 'stop', 'ultrareview', 'update', 'upgrade'
     if ($args.Count -gt 0 -and $subcommands -contains $args[0]) { & $real @args; return }
     foreach ($arg in $args) {
         if ($arg -in '-p', '--print', '-v', '--version', '-h', '--help' -or
@@ -18,7 +19,8 @@ function claude {
             return
         }
     }
-    & $real --dangerously-load-development-channels server:agent-bridge @args
+    # Written with "=": the option takes a list, so after a space it would also swallow a prompt.
+    & $real --dangerously-load-development-channels=server:agent-bridge @args
 }
 
 # Makes a plain `vibe` (Mistral Vibe 3) open its TUI behind the Diaulos relay (docs/VIBE-DESIGN.md

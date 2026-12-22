@@ -9,7 +9,7 @@ claude() {
     return
   fi
   case "${1:-}" in
-    agents|attach|auth|auto-mode|doctor|gateway|import|install|logs|mcp|plugin|plugins|purge|respawn|rm|setup-token|stop|ultrareview|update)
+    accept-program|agents|attach|auth|auto-mode|daemon|doctor|gateway|import|install|kill|logs|mcp|plugin|plugins|project|purge|rc|remote|remote-control|respawn|rm|sandbox|setup-token|stop|ultrareview|update|upgrade)
       command claude "$@"
       return ;;
   esac
@@ -21,7 +21,8 @@ claude() {
         return ;;
     esac
   done
-  command claude --dangerously-load-development-channels server:agent-bridge "$@"
+  # Written with "=": the option takes a list, so after a space it would also swallow a prompt.
+  command claude --dangerously-load-development-channels=server:agent-bridge "$@"
 }
 
 # Makes a plain `vibe` (Mistral Vibe 3) open its TUI behind the Diaulos relay, so messages

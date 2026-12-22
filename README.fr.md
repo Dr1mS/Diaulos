@@ -141,7 +141,7 @@ Le destinataire répond à l'adresse `from` du message qu'il a reçu.
 
 | Adresse | Destinataire |
 |---|---|
-| `claude:<nom de session>` | Une session Claude Code lancée avec le canal. Elle suit `/rename`. |
+| `claude:<nom de session>` | Une session Claude Code lancée avec le canal. Elle suit `/rename`, et les majuscules ne comptent pas. |
 | `claude` | La seule autre session Claude ; si aucune n'est listée, la boîte commune lue par `watch claude` |
 | `agy:<conversationId>`, `agy:<début de l'id>` | Une conversation agy (CLI ou Desktop) |
 | `agy:<titre>` | Une conversation agy par son titre (`/rename`, ou celui que lui donne agy) ; refusé si deux le partagent |

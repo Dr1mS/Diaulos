@@ -82,6 +82,9 @@ PEER_STALE_SECONDS = 6 * 3600
 # A peer that publishes `beat` (its heartbeat period, in seconds) is dead after this many
 # missed beats, whatever its pid says: the pid may have been reused, or its server frozen.
 PEER_BEAT_MISSES = 3
+# The period of a claude: entry that publishes no `beat`: every channel server, also those from
+# before `beat` existed, refreshes its entry this often.
+CLAUDE_BEAT_SECONDS = 60
 ARCHIVE_DAYS = 30
 LOG_MAX_BYTES = 10 * 1024 * 1024
 WINDOWS = os.name == "nt"
@@ -276,12 +279,16 @@ def _update_peer(address, **fields):
 def _missed_beats(peer):
     """True when `peer` publishes a valid `beat` and has missed PEER_BEAT_MISSES of them.
 
-    A missing or invalid `beat` (not a positive number) leaves the older rule alone:
-    servers from before the heartbeat, `ext:` watchers and agy entries do not write one.
+    Without a valid `beat` (a positive number), a `claude:` entry is held to CLAUDE_BEAT_SECONDS:
+    judged by its pid alone, a session closed weeks ago came back to life once Windows gave its
+    pid to another program, and messages to it were lost. `ext:` watchers and agy entries write
+    no `beat` and are not refreshed on a timer: they keep the older rule.
     """
     beat = peer.get("beat")
     if isinstance(beat, bool) or not isinstance(beat, (int, float)) or not beat > 0:
-        return False
+        if not str(peer.get("address", "")).startswith("claude:"):
+            return False
+        beat = CLAUDE_BEAT_SECONDS
     try:
         return time.time() - float(peer.get("last_seen", 0)) > PEER_BEAT_MISSES * beat
     except (TypeError, ValueError):
@@ -598,6 +605,10 @@ def resolve(to, sender=None):
     session is refused, rather than written to an inbox nobody reads. The
     prefix applies only to a `claude:` address not known yet (no inbox): a
     stopped or dead session is refused, never served by a sibling.
+
+    Case does not matter in a full `claude:` address, unless its exact spelling
+    is the address of another session (not on Windows, where both spellings
+    name the same inbox and peer file, so the same session).
     """
     if to.startswith("remote:"):
         return _resolve_remote(to)[0]
@@ -623,7 +634,11 @@ def resolve(to, sender=None):
                  else candidates)
         exact = [p for p in every if p["address"] == to or to in p.get("aliases", ())]
         named = [p for p in every if p.get("name") == rest]
-        if kind == "claude" and not (exact or named) and os.path.isdir(_path("inbox", _name(to))):
+        known = kind == "claude" and not (exact or named) and os.path.isdir(_path("inbox", _name(to)))
+        if kind == "claude" and not (exact or named) and (WINDOWS or not known):
+            exact = [p for p in every
+                     if to.casefold() in [a.casefold() for a in (p["address"], *p.get("aliases", ()))]]
+        if known and not exact:
             # A known address (its inbox exists) whose session is stopped or dead: never fall
             # back to another session that only shares its prefix (claude:x-programmer-2 for
             # claude:x-programmer).

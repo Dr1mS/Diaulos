@@ -5,15 +5,16 @@ Forms covered: a live session (listed), a killed session (pid gone), a session w
 now belongs to an unrelated live process or whose server froze (no beat for 3 periods),
 a session closed by the program that started it (real process killed), entries written
 before D1 (no `beat`), invalid `beat` values, `send` to a dead session, the prefix rule,
-the heartbeat itself and `_adopt_stale` after a long pause.
+upper and lower case, the heartbeat itself and `_adopt_stale` after a long pause.
 """
 import json
 import os
 import subprocess
 import sys
 import time
+import unittest
 
-from helpers import BRIDGE, BridgeTest, wait_for
+from helpers import BRIDGE, WINDOWS, BridgeTest, wait_for
 
 DEAD = 2 ** 22 + 12345  # above the default pid_max: no such process
 ME = os.getpid()  # the only live pid these entries carry, besides a child this file starts itself
@@ -103,16 +104,28 @@ class HeartbeatTest(PeerFiles):
         self.assertTrue(wait_for(lambda: not self.listed("claude:closed"), 10), "closed session still listed")
         self.assertNotIn("claude:closed", self.listing())
 
-    def test_entry_without_beat_keeps_the_old_rule(self):
-        # A server from before D1: a live pid keeps it listed, however old its last beat.
-        self.write_peer("claude:old-server", age=600, pid=os.getpid())
+    def test_entry_without_beat_is_held_to_60_seconds(self):
+        # A server from before D1 refreshed its entry every 60 s too, without saying so. A live pid
+        # is no proof: on 22 Dec. 2026, the pid of a session closed on 31 Oct. belonged to Firefox.
+        self.write_peer("claude:old-server", age=170, pid=os.getpid())
+        self.write_peer("claude:old-ghost", age=52 * 86400, pid=os.getpid())
         self.assertTrue(self.listed("claude:old-server"))
+        self.assertFalse(self.listed("claude:old-ghost"))
+        proc = self.send("claude:old-ghost", "hello", "ext:tester", check=False)
+        self.assertNotEqual(proc.returncode, 0, "a message to a ghost would be lost")
 
-    def test_invalid_beat_is_ignored(self):
+    def test_invalid_beat_counts_as_60_seconds(self):
         for i, beat in enumerate(("x", 0, -60, True, None, [60])):
             with self.subTest(beat=beat):
-                self.write_peer(f"claude:odd{i}", age=600, pid=os.getpid(), beat=beat)
+                self.write_peer(f"claude:odd{i}", age=170, pid=os.getpid(), beat=beat)
                 self.assertTrue(self.listed(f"claude:odd{i}"))
+                self.write_peer(f"claude:odd{i}", age=600, pid=os.getpid(), beat=beat)
+                self.assertFalse(self.listed(f"claude:odd{i}"))
+
+    def test_other_kinds_without_beat_keep_the_pid_rule(self):
+        # `watch ext:<name>` writes its entry once, when it starts.
+        self.write_peer("ext:bot", age=600, pid=os.getpid())
+        self.assertIn("ext:bot", [p["address"] for p in self.b.peers("ext")])
 
     def test_send_to_a_session_past_its_beats_is_refused(self):
         self.write_peer("claude:silent", age=600, pid=os.getpid(), beat=60)
@@ -223,6 +236,54 @@ class PrefixFallbackTest(PeerFiles):
         self.assertNotEqual(proc.returncode, 0)
         self.assertIn("has no reader", proc.stderr)
         self.assertNotIn(NOT_ONLINE, proc.stderr)
+
+
+class CaseTest(PeerFiles):
+    """`claude:diaulos-test` reaches the session named `Diaulos-test`."""
+
+    def setUp(self):
+        super().setUp()
+        self.b = self.load_bridge()
+        self.write_peer("claude:Diaulos-test", age=0, pid=os.getpid(), beat=60, aliases=["claude:Before-1"])
+
+    def bodies(self, address):
+        return [m["body"] for m in self.inbox(address)]
+
+    def test_another_case_reaches_the_session(self):
+        for to in ("claude:diaulos-test", "claude:DIAULOS-TEST", "claude:before-1"):
+            with self.subTest(to=to):
+                self.assertIn("to claude:Diaulos-test", self.send(to, to, "ext:tester").stdout)
+                self.assertEqual(self.bodies("claude:Diaulos-test"), [to])
+
+    def test_another_case_reaches_a_session_that_already_has_an_inbox(self):
+        # On Windows, claude-Diaulos-test and claude-diaulos-test are the same folder: the rule
+        # for a known, stopped address must not refuse the live session.
+        self.send("claude:Diaulos-test", "first", "ext:tester")
+        self.send("claude:diaulos-test", "second", "ext:tester")
+        self.assertEqual(self.bodies("claude:Diaulos-test"), ["first", "second"])
+
+    @unittest.skipIf(WINDOWS, "both spellings are the same files on Windows")
+    def test_the_exact_spelling_wins(self):
+        self.write_peer("claude:diaulos-test", age=0, pid=os.getpid(), beat=60)
+        self.send("claude:diaulos-test", "exact", "ext:tester")
+        self.assertEqual(self.bodies("claude:diaulos-test"), ["exact"])
+        self.assertEqual(self.bodies("claude:Diaulos-test"), [])
+        proc = self.send("claude:DIAULOS-test", "which one?", "ext:tester", check=False)
+        self.assertIn("matches 2 live claude peers", proc.stderr)
+
+    @unittest.skipIf(WINDOWS, "both spellings are the same files on Windows")
+    def test_a_stopped_session_is_not_served_by_another_case(self):
+        os.makedirs(os.path.join(self.bridge_home, "inbox", "claude-diaulos-test"))
+        proc = self.send("claude:diaulos-test", "for the stopped one", "ext:tester", check=False)
+        self.assertIn(NOT_ONLINE, proc.stderr)
+        self.assertEqual(self.bodies("claude:Diaulos-test"), [])
+
+    def test_a_stopped_session_is_refused_in_any_case(self):
+        self.send("claude:Diaulos-test", "before it stopped", "ext:tester")
+        self.write_peer("claude:Diaulos-test", age=600, pid=os.getpid(), beat=60)
+        for to in ("claude:Diaulos-test", "claude:diaulos-test"):
+            with self.subTest(to=to):
+                self.assertNotEqual(self.send(to, "too late", "ext:tester", check=False).returncode, 0)
 
 
 class CleanupSafetyTest(PeerFiles):

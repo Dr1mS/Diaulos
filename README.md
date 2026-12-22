@@ -141,7 +141,7 @@ The receiver answers to the `from` address of the message it got.
 
 | Address | Who |
 |---|---|
-| `claude:<session name>` | A Claude Code session started with the channel. It follows `/rename`. |
+| `claude:<session name>` | A Claude Code session started with the channel. It follows `/rename`, and upper or lower case does not matter. |
 | `claude` | The only other Claude session; when none is listed, the shared inbox read by `watch claude` |
 | `agy:<conversationId>`, `agy:<id-prefix>` | One agy conversation (CLI or Desktop) |
 | `agy:<title>` | An agy conversation by its title (`/rename`, or the one agy gives it); refused when two share it |

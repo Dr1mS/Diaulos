@@ -4,6 +4,12 @@ All notable changes to Diaulos. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+### Fixed
+
+- `claude "a prompt"` works again with the wrapper of `--shell` / `-Shell`: Claude Code's channel option takes a list and swallowed the prompt. The wrapper now writes `--dangerously-load-development-channels=server:agent-bridge`. It also leaves alone the subcommands `accept-program`, `daemon`, `kill`, `project`, `rc`, `remote`, `remote-control`, `sandbox` and `upgrade`. Seen with Claude Code 2.1.355.
+- A Claude session closed long ago no longer comes back in `list` when Windows gives its pid to another program. A `claude:` entry written before the heartbeat existed is now dropped too after 3 minutes without a refresh; messages sent to it were lost.
+- `claude:diaulos-test` reaches the session `Diaulos-test`: case does not matter in a full `claude:` address, unless its exact spelling belongs to another session.
+
 ## [0.4.0] - 2026-11-13
 
 ### Added
