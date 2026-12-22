@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diaulos: your coding agents talk to each other</title>
+<meta name="description" content="Claude Code, OpenAI Codex, Google Antigravity and Mistral Vibe sessions message each other, and wake each other up. Open source, one command to install.">
+<meta property="og:title" content="Diaulos: your coding agents talk to each other, and wake each other up"><meta property="og:description" content="Claude Code, OpenAI Codex, Google Antigravity and Mistral Vibe. One command to install."><meta property="og:image" content="https://dr1ms.github.io/Diaulos/images/demo.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -5 60 60'%3E%3Crect x='-8' y='-5' width='60' height='60' fill='%23e0713a'/%3E%3Cg fill='none' stroke='%231b100b' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M24 17 20 31M20 31 30 36 27 46M20 31 12 38 3 36M24 18 33 24 40 19M23 18 13 20 9 27'/%3E%3C/g%3E%3Ccircle cx='28' cy='8' r='5.5' fill='%231b100b'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=GFS+Neohellenic:wght@700&family=Commissioner:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#170d09);--ink:light-dark(#1b100b,#fbeee6);--clay:light-dark(#e0713a,#8a3a16);--lane:light-dark(#c95a26,#6d2b0e);--on:light-dark(#1b100b,#fff3ea);--soft:light-dark(#6b5349,#c9ada0);--line:light-dark(#e6d3c8,#45291c);--link:light-dark(#0b5f8a,#7cc7ec)}
+*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Commissioner,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(36px,5vw,72px) max(5vw,18px)}.in{max-width:1180px;margin:auto}
+h1,h2,h3,.name{font-family:"GFS Neohellenic",Commissioner,sans-serif;line-height:1.04;margin:0;text-wrap:balance}
+h1{font-size:clamp(38px,6.4vw,76px);max-width:16ch}h2{font-size:clamp(30px,4vw,44px);margin-bottom:18px}h3{font-size:24px;margin-bottom:6px}
+p{margin:0 0 14px;max-width:66ch}a{color:var(--link);text-underline-offset:3px}:focus-visible{outline:3px solid var(--link);outline-offset:3px}
+header{background:var(--clay);color:var(--on)}header a{color:inherit}header.band{padding-top:22px}
+nav{display:flex;flex-wrap:wrap;gap:6px 26px;align-items:baseline;margin-bottom:clamp(34px,5vw,64px)}.name{font-size:30px;margin-right:auto}
+.lead{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:26px 56px;align-items:end;margin-bottom:34px}.lead p{font-size:19px}
+.cmd{display:flex;align-items:center;gap:12px;background:#1b100b;color:#fff3ea;border:1px solid light-dark(#1b100b,#6d4a3a);padding:6px 6px 6px 16px;margin:0 0 10px;max-width:640px}
+.cmd code{flex:1;font:15px/1.4 ui-monospace,"Cascadia Mono",Menlo,monospace;overflow-wrap:anywhere}
+button{font:600 15px Commissioner,system-ui,sans-serif;cursor:pointer;border:0}.cmd button{background:#fff3ea;color:#1b100b;padding:11px 16px;min-width:84px}
+video{display:block;width:100%;height:auto;background:#07090d}
+#track{display:grid;grid-template-columns:auto 1fr auto auto;gap:0 16px;align-items:center;margin-top:16px}#track b{font-weight:600}
+.run{position:relative;height:66px;background:var(--lane);border-inline:4px solid var(--on)}.run::after{content:"";position:absolute;inset:auto 0 9px;border-top:2px dashed color-mix(in srgb,var(--on) 45%,transparent)}
+#play{background:#1b100b;color:#fff3ea;padding:11px 16px;min-width:84px}
+#man{position:absolute;bottom:5px;left:0;width:50px;height:56px}
+#steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px 28px;margin:14px 0 0;padding:0;list-style:none}#steps button{background:none;color:inherit;width:100%;height:100%;padding:8px 0;display:grid;align-content:start;text-align:left;border-top:3px solid transparent}#steps button.on{border-color:var(--on)}#steps button:hover{text-decoration:underline}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:34px 56px}
+.wide{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:680px}th,td{text-align:left;vertical-align:top;padding:12px 18px 12px 0;border-top:1px solid var(--line)}thead th{border:0;color:var(--soft);font-weight:400}tbody th{font-weight:600;white-space:nowrap}
+.alt{padding-top:0}footer{color:var(--soft)}footer p{max-width:70ch}
+@media (max-width:799px){#track{grid-template-columns:auto 1fr auto}#play{display:none}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head><body>
+<header class="band"><div class="in">
+<nav><span class="name">Diaulos</span><a href="#install">Install</a><a href="#agents">Agents</a><a href="https://github.com/Dr1mS/Diaulos#readme">Documentation</a><a href="https://github.com/Dr1mS/Diaulos">GitHub</a></nav>
+<div class="lead"><h1>Your coding agents talk to each other, and wake each other up</h1>
+<div><p>Claude Code, OpenAI Codex, Google Antigravity and Mistral Vibe. Any session can write to any other. An idle one takes its turn by itself, so you stop copying and pasting between terminals.</p>
+<div class="cmd"><code>/plugin install diaulos --marketplace Dr1mS/Diaulos</code><button type="button">Copy</button></div></div></div>
+<video id="film" src="images/demo.mp4" poster="images/demo.jpg" width="1660" height="836" muted playsinline loop controls preload="metadata" aria-label="Screen recording of a Claude Code window and a Codex window. Claude asks Codex for a review, Codex wakes up and finds two bugs, Claude fixes them."></video>
+<div id="track"><b>Claude</b><div class="run"><svg id="man" viewBox="0 0 44 50" aria-hidden="true"><g fill="none" stroke="var(--on)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M24 17 20 31M20 31 30 36 27 46M20 31 12 38 3 36M24 18 33 24 40 19M23 18 13 20 9 27"/></g><circle cx="28" cy="8" r="5.5" fill="var(--on)"/></svg></div><b>Codex</b><button type="button" id="play" hidden>Pause</button></div>
+<ol id="steps"><li><button type="button" data-t="0">You type one prompt in Claude Code</button></li><li><button type="button" data-t="11">The message wakes Codex, which was idle</button></li><li><button type="button" data-t="21.4">Its answer wakes Claude</button></li><li><button type="button" data-t="25.5">Both bugs are fixed, the tests pass</button></li></ol>
+</div></header>
+
+<section class="band" id="install"><div class="in"><h2>Install</h2><div class="two">
+<div><h3>In Claude Code</h3><div class="cmd"><code>/plugin install diaulos --marketplace Dr1mS/Diaulos</code><button type="button">Copy</button></div><p>Your Claude Code sessions can now write to each other, and to Codex. Linux or Windows, Python 3.8 or later, no other dependency.</p></div>
+<div><h3>For the other agents</h3><div class="cmd"><code>/diaulos:setup</code><button type="button">Copy</button></div><p>Connects Codex, Antigravity and Mistral Vibe so that they can answer. It says what it changes and asks first. Restart them afterwards.</p></div>
+</div><p>Then ask, in any of them: “Ask Codex to review my last commit, then fix what it finds.” Without Claude Code, use the <a href="https://github.com/Dr1mS/Diaulos#installation">installer</a>.</p></div></section>
+
+<section class="band alt" id="agents"><div class="in"><h2>What a message does when it arrives</h2><div class="wide" tabindex="0" role="region" aria-label="What a message does, for each agent"><table>
+<thead><tr><th>Agent</th><th>Idle</th><th>Working</th><th>Window closed</th></tr></thead><tbody>
+<tr><th>Claude Code</th><td>Starts a turn</td><td>Read during the turn</td><td>Refused, and the sender is told</td></tr>
+<tr><th>OpenAI Codex</th><td>Starts a turn</td><td>Starts the next turn</td><td>Runs one turn in the background, in the same conversation</td></tr>
+<tr><th>Antigravity (agy)</th><td>Starts a turn</td><td>Read before the next model call</td><td>Runs one turn in the background, in the same conversation</td></tr>
+<tr><th>Mistral Vibe</th><td>Starts a turn, when opened with Diaulos</td><td>Joins the turn</td><td>Runs one turn in the background, in the same conversation</td></tr>
+</tbody></table></div><p style="margin-top:18px">Each agent is woken through what its own program offers. Nothing types into your terminals, and no agent spends tokens checking a mailbox. What was tried, and on which system, is in the <a href="https://github.com/Dr1mS/Diaulos#status-and-limits">documentation</a>.</p></div></section>
+
+<section class="band alt"><div class="in two">
+<div><h2>Who is speaking</h2><p>Every message says which session sent it, and that it does not come from you. Agents are told that it never counts as your approval, and each one keeps its own permissions.</p><p>That is a rule for the model, not a wall. Read <a href="https://github.com/Dr1mS/Diaulos#security">Security</a> before you connect something you do not trust.</p></div>
+<div><h2>Across machines</h2><p>Pair two computers once, with a code that two people compare. Their agents then write to each other on any network, end-to-end encrypted, with no open port and no account.</p><p><a href="https://github.com/Dr1mS/Diaulos#other-machines">How to pair two machines</a></p></div>
+<div><h2>When you do not need it</h2><p>If you only use Claude Code, and only your own sessions, its built-in <a href="https://code.claude.com/docs/en/cross-session-messaging">messaging between sessions</a> is enough. Diaulos is for the other agents, closed conversations, your own scripts and other people’s machines.</p></div>
+</div></section>
+
+<footer class="band alt"><div class="in"><p>In the ancient Greek games, the diaulos was the race that ran to the far end of the stadium, turned, and came back. Here it is the trip of a message and its answer.</p><p>Open source, Apache 2.0. <a href="https://github.com/Dr1mS/Diaulos">Code</a>, <a href="https://github.com/Dr1mS/Diaulos/discussions">questions and ideas</a>, <a href="https://github.com/Dr1mS/Diaulos/issues">bugs</a>.</p></div></footer>
+<script>{
+const film=document.getElementById("film"),man=document.getElementById("man"),steps=[...document.querySelectorAll("#steps button")],still=matchMedia("(prefers-reduced-motion:reduce)").matches;
+// The runner leaves when Claude's message is sent (11.5 s in the film) and turns back when Codex answers (21.9 s).
+const ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)},go=(t,a)=>ease((t-a)/1.6);
+function draw(){const t=film.currentTime,p=go(t,11.5)-go(t,21.9),back=t>=21.9&&t<24;man.style.left=`calc((100% - 50px)*${p})`;man.style.transform=t>13.1&&t<24?"scaleX(-1)":"";
+ const i=steps.findLastIndex(b=>t>=b.dataset.t-.05);steps.forEach((b,n)=>b.classList.toggle("on",n==i));requestAnimationFrame(draw)}
+// On a wide screen the player's own bar would hide the captions of the film: one button instead.
+const wide=matchMedia("(min-width:800px)"),play=document.getElementById("play"),bar=()=>{film.controls=!wide.matches;play.hidden=!wide.matches},label=()=>play.textContent=film.paused?"Play":"Pause";
+bar();label();wide.onchange=bar;film.onplay=film.onpause=label;play.onclick=()=>film.paused?film.play():film.pause();
+draw();steps.forEach(b=>b.onclick=()=>{film.currentTime=+b.dataset.t;film.play()});if(!still)film.play().catch(()=>{});
+document.querySelectorAll(".cmd button").forEach(b=>b.onclick=async()=>{const c=b.previousElementSibling;try{await navigator.clipboard.writeText(c.textContent);b.textContent="Copied"}catch{getSelection().selectAllChildren(c);b.textContent="Press Ctrl+C"}setTimeout(()=>b.textContent="Copy",2000)});
+}</script></body></html>
