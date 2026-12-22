@@ -6,6 +6,7 @@
 #   ~/.claude/settings.json              allow rule for bridge commands
 #   ~/.vibe/plugins/diaulos/             Mistral Vibe 3 plugin, if vibe is installed ($VIBE_HOME), and
 #                                        one marked block in ~/.vibe/config.toml; ~/.agent-bridge/vibe-diaulos
+#   ~/.codex/config.toml                 one marked block, if OpenAI Codex is installed ($CODEX_HOME)
 # Re-run it to update. Each config file it edits is backed up first as <file>.bak-agent-bridge.
 # Options:
 #   --shell       a plain `claude` starts with the MCP channel (~/.bashrc)
@@ -30,17 +31,22 @@ mkdir -p "$BRIDGE_HOME"
 install -m 755 "$REPO/bridge/bridge.py" "$BRIDGE_HOME/bridge.py"
 install -m 755 "$REPO/bridge/mcp_channel.py" "$BRIDGE_HOME/mcp_channel.py"
 install -m 755 "$REPO/bridge/remote.py" "$BRIDGE_HOME/remote.py"
-for f in vibe_sessions.py vibe_runner.py vibe_mcp.py vibe_hook.py vibe_relay.py vibe_diaulos.py; do
+for f in vibe_sessions.py vibe_runner.py vibe_mcp.py vibe_hook.py vibe_relay.py vibe_diaulos.py codex_sessions.py codex_mcp.py; do
   install -m 644 "$REPO/bridge/$f" "$BRIDGE_HOME/$f"
 done
 rm -f "$BRIDGE_HOME/vibe_plugin.py"  # vibe 2.20
-echo "bridge      -> $BRIDGE_HOME/{bridge,mcp_channel,remote,vibe_sessions,vibe_runner,vibe_mcp,vibe_hook,vibe_relay,vibe_diaulos}.py"
+echo "bridge      -> $BRIDGE_HOME/{bridge,mcp_channel,remote,vibe_sessions,vibe_runner,vibe_mcp,vibe_hook,vibe_relay,vibe_diaulos,codex_sessions,codex_mcp}.py"
 
 # Mistral Vibe 3: the plugin in $VIBE_HOME/plugins/diaulos, one marked block in config.toml.
 VIBE_ON_PATH=0
 command -v vibe >/dev/null && VIBE_ON_PATH=1
 VIBE_DIR="${VIBE_HOME:-$HOME/.vibe}"
 python3 "$REPO/install/vibe_install.py" install "$REPO" "$BRIDGE_HOME" "$VIBE_DIR" "$VIBE_ON_PATH"  # set -e stops on a failure
+
+# OpenAI Codex: one marked block in $CODEX_HOME/config.toml, for its tools send and list_agents.
+CODEX_ON_PATH=0
+command -v codex >/dev/null && CODEX_ON_PATH=1
+python3 "$REPO/install/codex_install.py" install "$BRIDGE_HOME" "${CODEX_HOME:-$HOME/.codex}" "$CODEX_ON_PATH"
 if ! python3 -c "import cryptography" 2>/dev/null; then
   echo "remote      -> optional: python3 -m pip install cryptography, to message other machines"
 fi
@@ -141,7 +147,7 @@ if [ "$SHELL_WRAPPER" = 1 ]; then
 fi
 
 echo
-echo "Done. Restart open Claude Code and agy sessions: until then they keep the old code and hooks."
+echo "Done. Restart open Claude Code, agy and Codex sessions: until then they keep the old code and hooks."
 if [ -d "$VIBE_DIR/plugins/diaulos" ]; then
   if [ "$SHELL_WRAPPER" = 1 ]; then
     echo "Restart open vibe TUIs; in a new terminal, plain \`vibe\` opens with the Diaulos relay."

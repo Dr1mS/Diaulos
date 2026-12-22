@@ -184,14 +184,14 @@ def check_config(text):
                        "then run the installer again" % table)
 
 
-def write_block(config):
+def write_block(config, block=BLOCK):
     text = _read(config) or ""
     if os.path.exists(config):
         shutil.copy2(config, os.path.join(os.path.dirname(config), CONFIG_BACKUP))
     text = without_block(text)
     if text and not text.endswith("\n"):
         text += "\n"
-    _write(config, text + ("\n" if text else "") + BLOCK)
+    _write(config, text + ("\n" if text else "") + block)
 
 
 def remove_block(config, created=False):

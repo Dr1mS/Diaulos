@@ -82,7 +82,7 @@ NOTICES = {
 }
 USER_AGENT = "diaulos-remote/1"
 PEER_RE = bridge.PEER_NAME_RE
-LOCAL_RE = bridge.ADDRESS_RE  # a sender address on the other machine: agy|claude|ext|vibe[:name]
+LOCAL_RE = bridge.ADDRESS_RE  # a sender address on the other machine: agy|claude|codex|ext|vibe[:name]
 FRAME = struct.Struct(">QHH")  # seq, part, parts
 PAIR_KINDS = ("inviter", "joiner")
 
@@ -813,7 +813,7 @@ class Gateway:
     def on_msg(self, name, p):
         frm, target, body = p.get("from"), p.get("to"), p.get("body")
         if not (isinstance(frm, str) and LOCAL_RE.match(frm) and isinstance(target, str)
-                and re.match(r"^(agy|claude|ext|vibe)([:@][^\s/\\]{1,200})?$", target) and isinstance(body, str)
+                and re.match(r"^(agy|claude|codex|ext|vibe)([:@][^\s/\\]{1,200})?$", target) and isinstance(body, str)
                 and len(body.encode()) <= MAX_BODY):
             log(f"dropped a malformed message from {name}")
             return

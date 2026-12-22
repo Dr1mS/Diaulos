@@ -4,7 +4,7 @@
 
 **Let your AI coding agents talk to each other — and wake each other up.**
 
-Claude Code ⇄ Google Antigravity (agy) ⇄ Mistral Vibe · on one machine or across networks · no agent polling, no fake keystrokes
+Claude Code ⇄ OpenAI Codex ⇄ Google Antigravity (agy) ⇄ Mistral Vibe · on one machine or across networks · no agent polling, no fake keystrokes
 
 [![Tests](https://github.com/Dr1mS/Diaulos/actions/workflows/tests.yml/badge.svg)](https://github.com/Dr1mS/Diaulos/actions/workflows/tests.yml) ![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue) ![Linux | Windows](https://img.shields.io/badge/platform-Linux%20%7C%20Windows-lightgrey) ![Core: stdlib only](https://img.shields.io/badge/core-stdlib%20only-brightgreen) [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-green)](LICENSE)
 
@@ -18,7 +18,7 @@ Claude Code ⇄ Google Antigravity (agy) ⇄ Mistral Vibe · on one machine or a
 
 You run Claude Code in one terminal and Gemini in another. One writes the code, the other should review it, and **you** are the one copy-pasting between them, or waking up the one that went idle.
 
-**Diaulos removes you from that loop.** Any session can send a message to any other one, and the message **wakes the receiver even when it is idle**. An agy CLI or Mistral Vibe conversation is reached even with its terminal closed, and a session on another paired machine through its gateway. Each tool is woken through its own extension points: Claude Code through its own session inbox or an MCP channel, agy through its own language server, Mistral Vibe through a native plugin and a small relay in front of its app server. No agent polls its inbox and nothing types into a terminal: small helper processes watch the mailbox and wake an agent only when a message is waiting.
+**Diaulos removes you from that loop.** Any session can send a message to any other one, and the message **wakes the receiver even when it is idle**. A Codex, agy CLI or Mistral Vibe conversation is reached even with its terminal closed, and a session on another paired machine through its gateway. Each tool is woken through its own extension points: Claude Code through its own session inbox or an MCP channel, Codex through `codex queue`, agy through its own language server, Mistral Vibe through a native plugin and a small relay in front of its app server. No agent polls its inbox and nothing types into a terminal: small helper processes watch the mailbox and wake an agent only when a message is waiting.
 
 ```text
 you › ask the agy session in ~/api to review my last commit, and tell me what it finds
@@ -38,15 +38,15 @@ claude › agy found 2 issues. I fixed the None check; want me to add the missin
 
 |  | **Diaulos** | MCP mailboxes | tmux orchestrators | Claude Code `SendMessage` | Claude Code agent teams |
 |---|---|---|---|---|---|
-| Wakes an idle session | ✅ native (Claude Code inbox, agy language server) | ❌ agents must check their inbox | ⚠️ by typing into the terminal | ✅ | ✅ |
-| Claude **and** Gemini | ✅ | ✅ | ⚠️ some | ❌ Claude only | ❌ Claude only |
+| Wakes an idle session | ✅ native (Claude Code inbox, `codex queue`, agy language server) | ❌ agents must check their inbox | ⚠️ by typing into the terminal | ✅ | ✅ |
+| Claude, Codex **and** Gemini | ✅ | ✅ | ⚠️ some | ❌ Claude only | ❌ Claude only |
 | Connects the sessions you already have open | ✅ | ✅ | ❌ it launches its own | ✅ | ❌ it launches its own |
-| Reaches a closed agy CLI conversation | ✅ `agy -p` | ❌ | ❌ | — | — |
+| Reaches a conversation whose terminal is closed | ✅ Codex, agy CLI, vibe | ❌ | ❌ | — | — |
 | Across machines, end-to-end encrypted | ✅ no open port, no SSH, no account | ⚠️ HTTP transport, no E2EE built in | ❌ | ⚠️ your own sessions, through Remote Control (claude.ai sign-in) | ❌ |
 | Windows | ✅ (Desktop features: Linux only) | ✅ | WSL only | ✅ | ✅ |
 | Dependencies | Python stdlib (+ `cryptography` across machines) | an MCP server and its database | tmux | built into Claude Code | built into Claude Code |
 
-**Only Claude Code, and only your own sessions? You may not need Diaulos.** Claude Code now has [messaging between sessions](https://code.claude.com/docs/en/cross-session-messaging) built in: Claude finds your open sessions, writes to them with `SendMessage`, and an idle one takes its turn by itself, with nothing to install. Diaulos is for what it does not do: agy and Mistral Vibe, agy and vibe conversations that are closed, your own programs (`ext:<name>`), and another person's machine.
+**Only Claude Code, and only your own sessions? You may not need Diaulos.** Claude Code now has [messaging between sessions](https://code.claude.com/docs/en/cross-session-messaging) built in: Claude finds your open sessions, writes to them with `SendMessage`, and an idle one takes its turn by itself, with nothing to install. Diaulos is for what it does not do: Codex, agy and Mistral Vibe, even when the conversation is closed, your own programs (`ext:<name>`), and another person's machine.
 
 A session is woken **only when a message is waiting for it**, and messages that arrive together are delivered in a single turn. In first trials (one small coding task, three agents, 22 December 2026), Diaulos, Claude Code's own `SendMessage` and a Claude Code agent team cost about the same. With Sonnet 5.6, Diaulos needed 4 wake-ups where the agent team needed 7 and 11; with Haiku 5.5, whose agents write to each other much more, it was 16 against 18. With one or two runs each, this is an order of magnitude, not a benchmark. The [state of the art](docs/ETAT-DE-L-ART.md) (French) gives the protocol and the results, and compares Diaulos with 19 projects and protocols.
 
@@ -54,9 +54,9 @@ A session is woken **only when a message is waiting for it**, and messages that 
 
 ## Features
 
-- **Cross-vendor messaging** — Claude Code ⇄ Claude Code, agy ⇄ agy, Claude ⇄ agy, any number of sessions, in any directory.
-- **Wake-on-message** — idle Claude Code and agy sessions take their turn by themselves when a message arrives.
-- **Closed terminals still answer** — a message to an agy CLI conversation whose terminal is closed runs one turn with `agy -p`; a closed Mistral Vibe conversation runs one turn in print mode (`vibe --prompt-file … --resume`), in the same session.
+- **Cross-vendor messaging** — Claude ⇄ Codex, Claude ⇄ agy, Codex ⇄ agy, or two sessions of the same tool, any number of sessions, in any directory.
+- **Wake-on-message** — idle Claude Code, Codex and agy sessions take their turn by themselves when a message arrives.
+- **Closed terminals still answer** — a message to an agy CLI conversation whose terminal is closed runs one turn with `agy -p`; Codex resumes a closed conversation in the background; a closed Mistral Vibe conversation runs one turn in print mode (`vibe --prompt-file … --resume`), in the same session.
 - **Mistral Vibe** — a vibe conversation sends and lists with two native tools, and a vibe TUI started with `vibe-diaulos` (or a plain `vibe` after `--shell`) takes a message by itself when it is idle, without anyone typing. See [Mistral Vibe](#mistral-vibe).
 - **Spawn new sessions** — `agy:new-cli` / `agy:new` start a new agy session with the message as its first prompt.
 - **Other machines** — pair two computers once, then `send remote:laptop/claude:review "…"`. Outgoing connections only (HTTPS to ntfy.sh by default), ChaCha20-Poly1305 end to end, through ntfy.sh or your own relay.
@@ -84,14 +84,14 @@ A session is woken **only when a message is waiting for it**, and messages that 
 ## Contents
 
 - [Installation](#installation) · [Quick start](#quick-start) · [Addresses and commands](#addresses-and-commands)
-- [agy CLI and Antigravity Desktop](#agy-cli-and-antigravity-desktop) · [Mistral Vibe](#mistral-vibe) · [Other machines](#other-machines) · [Programs and scripts](#programs-and-scripts)
+- [OpenAI Codex](#openai-codex) · [agy CLI and Antigravity Desktop](#agy-cli-and-antigravity-desktop) · [Mistral Vibe](#mistral-vibe) · [Other machines](#other-machines) · [Programs and scripts](#programs-and-scripts)
 - [Security](#security) · [Troubleshooting](#troubleshooting) · [Status and limits](#status-and-limits)
 - [How it works](#how-it-works) · [Development](#development)
 - More: [Internals](docs/INTERNALS.md) · [Changelog](CHANGELOG.md) · [Lab notebook](docs/JOURNAL.md) (French) · [State of the art](docs/ETAT-DE-L-ART.md) (French)
 
 ## Installation
 
-Requirements: Linux or Windows 10/11, Python 3.8 or later, the agy CLI or Antigravity Desktop, Claude Code if you want Claude sessions to join, and Mistral Vibe 3 or later (`mistral-vibe`) if you want vibe sessions to join (the vibe part is tested on Linux only; nothing of it has run on Windows yet).
+Requirements: Linux or Windows 10/11, Python 3.8 or later, and the agents you want to connect: Claude Code, the Codex CLI (0.149.0 or later), the agy CLI or Antigravity Desktop, Mistral Vibe 3 or later (`mistral-vibe`; the vibe part is tested on Linux only; nothing of it has run on Windows yet).
 
 ```bash
 git clone https://github.com/Dr1mS/Diaulos && cd Diaulos
@@ -106,10 +106,10 @@ On Linux with Antigravity Desktop, add `--auto-relay` (experimental: see [Antigr
 
 Then:
 
-1. **Restart your agy and vibe sessions.** agy loads hooks, and vibe its plugins, only at startup. With `--shell`, a plain `vibe` in a new terminal opens with the Diaulos relay; without it, start vibe with `~/.agent-bridge/vibe-diaulos`.
+1. **Restart your agy, Codex and vibe sessions.** agy loads hooks, Codex its tools, and vibe its plugins, only at startup. With `--shell`, a plain `vibe` in a new terminal opens with the Diaulos relay; without it, start vibe with `~/.agent-bridge/vibe-diaulos`.
 2. **Open a new terminal for Claude Code.** From Claude Code 2.1.224, or 2.1.234 on Windows, a session gets its messages however it was started. With `--shell` / `-Shell`, a plain `claude` also starts with the bridge channel, kept as a fallback; Claude Code shows a confirmation screen for it at each launch.
 
-**Installed or updated Mistral Vibe after Diaulos?** Run the installer again: it skips vibe when it finds neither `vibe` nor `~/.vibe`, and below vibe 3 it says "Diaulos needs Mistral Vibe 3 or later".
+**Installed Codex, or installed or updated Mistral Vibe, after Diaulos?** Run the installer again: it skips Codex when it finds neither `codex` nor `~/.codex`, and vibe when it finds neither `vibe` nor `~/.vibe`, and below vibe 3 it says "Diaulos needs Mistral Vibe 3 or later".
 
 **Updating:** `git pull`, then run the installer again with the same options, and restart your sessions. A session started before the update keeps the old code; `list` marks such a Claude session with `old bridge code`.
 
@@ -117,9 +117,10 @@ Then:
 
 ## Quick start
 
-You do not have to type commands: each agent knows its own address and how to reach the others. agy is told at startup by its hook; Claude Code gets the `send` and `list_agents` tools of the `agent-bridge` MCP server; Mistral Vibe gets the `send` and `list_agents` tools of its `diaulos` MCP server. Just ask:
+You do not have to type commands: each agent knows its own address and how to reach the others. agy is told at startup by its hook; Claude Code gets the `send` and `list_agents` tools of the `agent-bridge` MCP server; Codex and Mistral Vibe get the same two tools from a `diaulos` MCP server. Just ask:
 
 - in Claude Code: *"send this diff to agy for a review"*;
+- in Codex: *"ask the Claude session what it changed in the API"*;
 - in agy: *"ask the Claude session to check the tests"*;
 - in vibe: *"ask the Claude session to review this"*.
 
@@ -130,6 +131,7 @@ python3 ~/.agent-bridge/bridge.py list
 #  agy:52620e0d-…  "api review"  /home/me/projects/api  relay pid 225225: wakes on message
 #  agy:e9439252-…  "web"  /home/me/projects/web  agy CLI, no process: wakes with agy -p
 #  claude:review  /home/me/projects/api  Claude Code inbox: wakes on message
+#  codex:9da5ac22b4e6  "Fix the login test"  /home/me/projects/web  Codex: wakes on message
 #  vibe:8d1107699082  "docs"  /home/me/projects/web  TUI: wakes on message
 
 python3 ~/.agent-bridge/bridge.py send agy@web "Can you check the API change I just made?"
@@ -151,6 +153,7 @@ The receiver answers to the `from` address of the message it got.
 | `agy` | The only other active agy session: an agy CLI that runs, or a conversation its Desktop window has loaded |
 | `agy:new`, `agy:new@<title>` | A new Antigravity Desktop conversation, with the message as first prompt (Linux) |
 | `agy:new-cli`, `agy:new-cli@<name>` | A new agy CLI conversation, with the message as first prompt |
+| `codex:<id>`, `codex:<name>` | One OpenAI Codex conversation: the last 12 hex digits of its id (a prefix works), or the name Codex shows |
 | `vibe:<id>` | One Mistral Vibe conversation: the last 12 hex digits of its session id. They stay the same after `/compact`; `/clear` starts a new conversation with a new id, and the old one becomes a closed conversation. A prefix works when only one conversation matches |
 | `vibe:<name>` | A vibe conversation renamed with `/rename` (names are case-sensitive) |
 | `vibe@<part-of-its-folder>` | The vibe conversation whose folder contains that text: the only one open in a TUI, else the only listed one |
@@ -163,7 +166,7 @@ The receiver answers to the `from` address of the message it got.
 
 | Command | What it does |
 |---|---|
-| `bridge.py list [--days N \| --all]` | Live sessions and how each one gets woken. agy conversations of the last 7 days, or N days, or any age |
+| `bridge.py list [--days N \| --all]` | Live sessions and how each one gets woken. agy, Codex and vibe conversations of the last 7 days, or N days, or any age |
 | `bridge.py send <to> <text…> [--workspace <dir>] [--from <address>]` | Send a message; `-` as text reads it from stdin. The options must come last: anywhere else they are part of the text |
 | `--workspace <dir>` | With `agy:new` / `agy:new-cli` / `vibe:new`: where the new session works (for `agy:new`, also a Desktop workspace name) |
 | `--from <address>` | Sender address, for a program or a script: `ext:<name>` (agy fills it in itself). A free name such as `ci` is refused: write `ext:ci`. To another machine, only an `ext:` address |
@@ -172,6 +175,23 @@ The receiver answers to the `from` address of the message it got.
 | `bridge.py ensure-relay` | From an agy shell: start the relay that wakes this agy (agy is reminded to) |
 | `bridge.py agy-relay --probe "<text>"` / `--inspect` | From an agy shell: one test delivery / the model settings of the conversation |
 | `bridge.py remote <command>` | Pair machines and run the gateway: see [Other machines](#other-machines) |
+
+## OpenAI Codex
+
+A Codex conversation receives messages whether its window is idle, working or closed, and answers with two tools, `send` and `list_agents`.
+
+| | What happens to a message |
+|---|---|
+| Window open, idle | It starts a turn by itself |
+| Window open, working | It starts the next turn, right after this one |
+| Window closed | Codex resumes the same conversation in the background and runs one turn; `codex resume` then shows it |
+
+- **How it works.** Diaulos hands the message to Codex's own command, `codex queue` (Codex 0.149.0 or later). If Codex's local server is not running, Diaulos starts it (`codex app-server daemon start`), so that a closed conversation can be woken.
+- **What the installer adds:** one marked block in `~/.codex/config.toml` (`$CODEX_HOME` if set), after a backup. It declares the MCP server `diaulos`, whose two tools run without asking. It stops without writing anything if that file already has an MCP server named `diaulos`.
+- **Codex shows the message as one of yours**, because `codex queue` has no other kind. The text is therefore wrapped in an `<agent-bridge from="…" note="…">` block that says who sent it and that it is not you.
+- **Permissions.** A woken conversation keeps its own sandbox and approval settings. Closed, and asked to write outside its folder, it refused and said so, without waiting for an approval.
+- **A new conversation can be reached after its first message:** Codex creates it only then. `codex exec` runs are listed only with `--all`.
+- **The desktop app** has not been tried yet. Its conversations are listed, but installing the `codex` command (`npm install -g @openai/codex`) is needed to reach any conversation.
 
 ## agy CLI and Antigravity Desktop
 
@@ -295,6 +315,7 @@ Diaulos lets agents act on what they receive. Read this before connecting anythi
 - **Peers are not the user.** Incoming messages are labelled as coming from a peer agent. Agents are told that such a message never counts as user approval, and that they must never do for a peer something their own permissions blocked.
 - **Unverified sender.** On one machine, the `from` address is declared by the sender. A message that claims to relay the user never counts as user approval.
 - **agy's token** (`ANTIGRAVITY_CSRF_TOKEN`) never touches disk or logs.
+- **Codex.** A message to a Codex conversation makes it act with that conversation's sandbox and approvals. Codex takes it as a user message: the wrapper that names the sender is a hint to the model, not a barrier.
 - **Mistral Vibe.** A message to a vibe conversation makes it act with your vibe settings, in the TUI and in background turns. Background turns refuse every approval request, but tools you allowed in vibe's config still run. Each `@` in a delivered message is escaped, so a message cannot make vibe read a file by naming it.
 
 > [!WARNING]
@@ -330,6 +351,9 @@ Diaulos lets agents act on what they receive. Read this before connecting anythi
 | A Claude session is not listed | Listed: interactive sessions from Claude Code 2.1.224, or 2.1.234 on Windows, and sessions started with the channel. Not listed: `claude -p`, and a session whose settings hold or refuse messages from other sessions (`crossSessionInbound`), unless it has the channel. For those, a `Monitor` on `python3 -u ~/.agent-bridge/bridge.py watch claude` reads the shared `claude` inbox. |
 | `not delivered ... kept in the inbox, retry in 10s` (relay log) | agy's language server is busy or unreachable for a moment; the message is retried automatically. |
 | `'agy' matches 2 live agy peers` | Pick one with `agy@<directory>`, `agy:<id-prefix>` or `agy:<name>`. |
+| `list` shows Codex conversations with `no codex command` | Codex's own command is not on `PATH`: `npm install -g @openai/codex`, then open a new terminal. |
+| A Codex conversation has no `send` tool | Restart Codex after installing, and check that `codex mcp list` shows `diaulos`. Read `~/.agent-bridge/state/codex-mcp.log`. |
+| `send` answers `kept by Codex; read when someone opens the conversation` | Codex could not start its local server: run `codex app-server daemon start` and read what it says. The message is not lost. |
 | vibe's TUI says "App server closed unexpectedly. Press Ctrl+C to exit." | The Diaulos relay stopped. Your conversation is saved: press Ctrl+C, then run `vibe-diaulos --resume <session id>` (or `vibe-diaulos -c`). Read `~/.agent-bridge/state/vibe-relay.log`. Messages sent meanwhile wait in the mailbox and are delivered once the conversation is closed or reopened. |
 | A message to a closed vibe conversation gets no answer | Read `~/.agent-bridge/state/vibe-<id>.log`. After 3 failed attempts the sender gets a note and the message is kept as `.failed`. |
 | vibe has no `send` tool of the `diaulos` server | Restart vibe. Run the installer again and read what it says for vibe: it stops if `~/.vibe/config.toml` already has an MCP server named `diaulos` (rename or remove it). A project `.vibe/config.toml` with a `diaulos` server also hides ours: vibe then shows its own warning. Read `vibe-mcp.log`. |
@@ -343,7 +367,7 @@ Diaulos lets agents act on what they receive. Read this before connecting anythi
 
 ## Status and limits
 
-- **Experimental.** Diaulos relies on undocumented methods of agy's language server (`SendUserCascadeMessage`, `StartCascade`, …), on the files agy writes, on the format of Claude Code's session inbox, and on its channels, which are a research preview. Any of them may change without notice.
+- **Experimental.** Diaulos relies on undocumented methods of agy's language server (`SendUserCascadeMessage`, `StartCascade`, …), on the files agy writes, on the format of Claude Code's session inbox, on its channels, which are a research preview, and on the database where Codex lists its conversations. Any of them may change without notice.
 - An agy CLI session cannot be reached before its first message, and the relay costs agy one tool call in that first turn (`ensure-relay`, after the hook's reminder).
 - `agy:new`, the auto-relay and Desktop conversations read from disk need Antigravity Desktop on Linux.
 - With the channel, Claude Code shows a confirmation screen at every launch. Set `AGENT_BRIDGE_CHANNEL=0` to start without it: the session inbox does not need it.
@@ -355,22 +379,23 @@ Diaulos lets agents act on what they receive. Read this before connecting anythi
 - Linux, Claude Code 2.1.301, agy 1.4.9 (language server 1.4.0, Gemini 3.8 Flash): messaging and waking idle sessions with the agy CLI, Antigravity Desktop and Antigravity IDE; on Desktop, the shared relay, the auto-relay, a conversation not loaded since launch and `agy:new`; with the agy CLI, a closed terminal and `agy:new-cli`. Not verified yet: the newer Desktop features on the IDE, and the listening `Stop` hook on Desktop and IDE.
 - Windows 11, Claude Code 2.1.296, agy (language server 1.4.0), Python 3.14: hooks, relay waking an idle agy, MCP channel waking an interactive Claude session, and messages both ways.
 - Windows 11, Claude Code 2.1.355 (2026-12-22): two sessions started with a plain `claude`, waking each other through their session inbox. Not tried yet: the session inbox with a real Claude Code on Linux (the test suite covers it with a fake one), and in a session that bypasses permissions.
+- OpenAI Codex (2026-12-22): Windows 11, Codex CLI 0.179.0: an exchange with a Claude Code session, both ways, with the Codex window open, then closed; a message during a turn; a window opened with `--no-daemon`. Not tried yet: a real Codex on Linux or macOS (the test suite covers Linux with a fake one), and the Codex desktop app.
 - Mistral Vibe (2026-11-13): Linux, vibe 3.1.2 with `devstral-small`: the plugin and its tools; `vibe-diaulos` and the routing of the non-TUI uses; waking an idle TUI, before and after the first prompt; a message during a running turn; the sender and text shown on screen; typing, Esc and simultaneous sends during a delivered turn; Ctrl+C, closing the terminal and a killed relay; `/clear`, `/branch` and `--resume`; the relay log. `vibe-run` and `vibe:new` ran against a stand-in `vibe` only. Not tried yet: Windows (nothing of the vibe part ran there).
 - Other machines (2026-11-06): a Linux machine and a second computer on another network, paired through ntfy.sh, a Claude Code session on each side: a refusal and its notice, then a message and its reply. Not verified yet: the gateway on a real Windows machine (the test suite passes on Windows in CI).
 
 ## How it works
 
-Claude Code and agy share no protocol, so Diaulos uses a file mailbox in `~/.agent-bridge/` plus the extension points each tool offers. While agy is working, a hook injects the message before its next model call; when it is idle, one of these paths wakes it:
+These tools share no protocol, so Diaulos uses a file mailbox in `~/.agent-bridge/` plus the extension points each tool offers. While agy is working, a hook injects the message before its next model call; when it is idle, one of these paths wakes it:
 
 <p align="center"><img src="docs/images/architecture.svg" alt="Senders write to the ~/.agent-bridge mailbox; Claude is woken by its session inbox or its MCP channel, agy by its language server or agy -p, and remote messages go through the gateway" width="900"></p>
 
-A reader claims a message atomically by moving it to `archive/`, so two readers never get the same one. If the delivery fails, the message goes back to the inbox and is retried; a reader killed in mid-delivery can lose it. An open vibe TUI gets the message from the Diaulos relay between the TUI and vibe's app server, as vibe's own "message from another session"; a closed one through print mode, `vibe --prompt-file … --resume`. Every detail, including the full list of what the installer changes, is in [docs/INTERNALS.md](docs/INTERNALS.md).
+A reader claims a message atomically by moving it to `archive/`, so two readers never get the same one. If the delivery fails, the message goes back to the inbox and is retried; a reader killed in mid-delivery can lose it. A Codex message does not wait in the mailbox: Codex has its own queue, and `send` says so at once if it refuses. An open vibe TUI gets the message from the Diaulos relay between the TUI and vibe's app server, as vibe's own "message from another session"; a closed one through print mode, `vibe --prompt-file … --resume`. Every detail, including the full list of what the installer changes, is in [docs/INTERNALS.md](docs/INTERNALS.md).
 
-**What gets installed:** `~/.agent-bridge/` (the bridge and its data), the `diaulos` plugin in `~/.vibe/plugins/`, one marked block in `~/.vibe/config.toml` and `~/.agent-bridge/vibe-diaulos` when vibe 3 is installed, global agy hooks in `~/.gemini/config/hooks.json`, the `agent-bridge` MCP server for Claude Code (user scope), the `agy-bridge` and `diaulos-remote` skills in `~/.claude/skills/`, allow rules in `~/.claude/settings.json`, and with `--shell` / `-Shell` the `claude` wrapper (`~/.bashrc`, PowerShell profile, cmd `AutoRun`) and the `vibe` function (`~/.bashrc`, PowerShell profile). Each config file is backed up first as `<file>.bak-agent-bridge`, and the uninstaller reverts these changes (mailboxes and keys stay unless `--purge`).
+**What gets installed:** `~/.agent-bridge/` (the bridge and its data), the `diaulos` plugin in `~/.vibe/plugins/`, one marked block in `~/.vibe/config.toml` and `~/.agent-bridge/vibe-diaulos` when vibe 3 is installed, one marked block in `~/.codex/config.toml` when Codex is, global agy hooks in `~/.gemini/config/hooks.json`, the `agent-bridge` MCP server for Claude Code (user scope), the `agy-bridge` and `diaulos-remote` skills in `~/.claude/skills/`, allow rules in `~/.claude/settings.json`, and with `--shell` / `-Shell` the `claude` wrapper (`~/.bashrc`, PowerShell profile, cmd `AutoRun`) and the `vibe` function (`~/.bashrc`, PowerShell profile). Each config file is backed up first as `<file>.bak-agent-bridge`, and the uninstaller reverts these changes (mailboxes and keys stay unless `--purge`).
 
 ## Development
 
-The tests use only the standard library (plus `cryptography` for the remote tests, skipped without it). They run against stand-ins (a fake Antigravity language server, a fake `agy`, a local relay and two bridge homes as two machines) in temporary folders, so they never touch your real sessions:
+The tests use only the standard library (plus `cryptography` for the remote tests, skipped without it). They run against stand-ins (a fake Antigravity language server, a fake `agy`, a fake `codex`, a local relay and two bridge homes as two machines) in temporary folders, so they never touch your real sessions:
 
 ```bash
 python3 -m unittest discover -s tests -v

@@ -4,7 +4,7 @@ How Diaulos works under the hood. For installing and using it, read the [README]
 
 ## Overview
 
-Claude Code, agy and Mistral Vibe share no protocol, so Diaulos uses a file mailbox plus the extension points each tool already offers.
+Claude Code, Codex, agy and Mistral Vibe share no protocol, so Diaulos uses a file mailbox plus the extension points each tool already offers.
 
 ```
 any agent ── send ──▶  ~/.agent-bridge/inbox/<address>/*.json
@@ -15,6 +15,7 @@ any agent ── send ──▶  ~/.agent-bridge/inbox/<address>/*.json
                          ├─▶ Claude, idle:      mcp_channel.py writes to the session's own inbox, or pushes a <channel> event: a new turn starts
                          ├─▶ vibe TUI:          the relay between vibe-rs and vibe-app-server enqueues it (session/turn/enqueue)
                          ├─▶ vibe, closed:      vibe-run runs one turn with vibe --prompt-file … --resume <session>
+                         ├─▶ Codex:             send runs codex queue at once; Codex starts the turn, window open or closed
                          └─▶ remote:<machine>:  the gateway seals it and publishes it on the relay
 ```
 
@@ -60,6 +61,19 @@ All state lives in `~/.agent-bridge/` (`AGENT_BRIDGE_HOME`): `inbox/`, `archive/
 - **Old code.** The server keeps `bridge.py` and `mcp_channel.py` in memory until its session is restarted. It publishes `code` in its entry (its folder, and the fingerprint of both files at start), and `list` compares it with the files now in that folder. An entry without `code` comes from an older version. Not covered: the gateway, agy relays and vibe.
 - Without either route, a `Monitor` on `python3 -u ~/.agent-bridge/bridge.py watch claude` works as a fallback. It reads the shared `claude` inbox and expires after 30 min.
 
+## OpenAI Codex side
+
+`bridge/codex_sessions.py` reaches Codex, `bridge/codex_mcp.py` gives it its tools. Tried with the Codex CLI 0.179.0 on Windows.
+
+- **Delivery.** `send` runs `codex queue --thread <id> --resume --message <text>` (Codex 0.149.0) and waits for its answer, about 0.3 s. Codex keeps the message in its own database and makes it the next user turn. Nothing waits in `inbox/`: the message goes straight to `archive/`, and `send` fails when Codex refuses it.
+- **A closed conversation** is resumed by Codex's local server. `codex queue --resume` does not start that server: `codex app-server daemon start`, run first, does, and does nothing when it runs already. The server is started without the variables of the calling agent (`CLAUDE*`, `ANTIGRAVITY_*`), since it outlives it.
+- **Never twice.** For a window opened with `--no-daemon`, the server answers `already has an active writer` and the window takes the message itself, once, in up to about 20 s. `send` counts this as a success.
+- **The text never goes through `cmd.exe`.** On Windows npm installs `codex.cmd`, and cmd would interpret `%`, `&` and quotes in a message: the bridge runs `node …/codex.js` itself. A message longer than a command line allows (about 30,000 characters on Windows) is replaced by a notice with the path of its file in `archive/`, as for Claude.
+- **What Codex reads.** `codex queue` writes a plain user message, with no sender. The bridge wraps it in the same `<agent-bridge …>` tag as for Claude's inbox (`envelope()` in `bridge.py`).
+- **Address.** `codex:` and the last 12 hex digits of the thread id: the first ones are a date, close to each other. The list comes from the table `threads` of `state_<n>.sqlite`, opened read-only; Codex does not document it, and an unreadable one gives an empty list. Archived threads and sub-agents are left out, `codex exec` runs appear only with `--all`.
+- **Sender.** Codex gives an MCP server no variable that names the conversation, but each `tools/call` carries `_meta.threadId`. A sub-agent sends as its main conversation (`_meta.sessionId`): an answer to the sub-agent would find nobody. Without a valid id, `send` refuses.
+- **Setup.** `install/codex_install.py` writes one marked block in `config.toml`: the server `diaulos`, with `default_tools_approval_mode = "approve"`, since a background turn has nobody to ask. No hook: Codex asks a person to trust each one.
+
 ## Mistral Vibe side
 
 Diaulos needs Mistral Vibe 3 (tested with 3.1.2). vibe 3 is a Rust TUI, `vibe-rs`, that talks to a Python `vibe-app-server` in newline-delimited JSON-RPC over stdio. The full design, with the source lines of vibe 3.1.2 it relies on and the results of the gates R1 to R9, is in [VIBE-DESIGN.md](VIBE-DESIGN.md) §8.
@@ -102,13 +116,14 @@ Diaulos needs Mistral Vibe 3 (tested with 3.1.2). vibe 3 is a Rust TUI, `vibe-rs
 
 | Path | What |
 |---|---|
-| `~/.agent-bridge/` | `bridge.py`, `mcp_channel.py`, `remote.py`, `vibe_sessions.py`, `vibe_runner.py`, `vibe_mcp.py`, `vibe_hook.py`, `vibe_relay.py`, `vibe_diaulos.py`, the command `vibe-diaulos` (`vibe-diaulos.cmd` on Windows), the shell wrappers and the mailboxes |
+| `~/.agent-bridge/` | `bridge.py`, `mcp_channel.py`, `remote.py`, `vibe_sessions.py`, `vibe_runner.py`, `vibe_mcp.py`, `vibe_hook.py`, `vibe_relay.py`, `vibe_diaulos.py`, `codex_sessions.py`, `codex_mcp.py`, the command `vibe-diaulos` (`vibe-diaulos.cmd` on Windows), the shell wrappers and the mailboxes |
 | `~/.agent-bridge/remote/` (after pairing) | the keys of paired machines and the gateway state |
 | `~/.agent-bridge/agy-hook.cmd` (Windows) | Windows hook launcher (OEM code page, handles spaces and accents) |
 | `~/.agent-bridge/state/agy.auto-relay` (Linux, `--auto-relay`) | turns on the experimental auto-relay |
 | `~/.gemini/config/hooks.json` | agy hooks, under the key `agent-bridge` |
 | `~/.vibe/plugins/diaulos/` (`$VIBE_HOME/plugins/`, when vibe 3 is installed) | the Mistral Vibe plugin: MCP server `diaulos`, hooks `session_start` and `pre_agent`, a skill |
 | `~/.vibe/config.toml` | one marked block that lets the two `diaulos` tools run without approval |
+| `~/.codex/config.toml` (`$CODEX_HOME`, when Codex is installed) | one marked block: the MCP server `diaulos`, whose two tools run without approval |
 | `~/.claude/skills/agy-bridge/`, `~/.claude/skills/diaulos-remote/` | Claude Code skills |
 | `~/.claude/settings.json` | allow rules for the bridge commands and MCP tools |
 | `~/.claude.json` (via `claude mcp add -s user`) | the `agent-bridge` MCP server |

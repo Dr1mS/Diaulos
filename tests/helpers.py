@@ -81,7 +81,8 @@ class BridgeTest(unittest.TestCase):
         for key in ("ANTIGRAVITY_CONVERSATION_ID", "ANTIGRAVITY_LS_ADDRESS", "ANTIGRAVITY_CSRF_TOKEN",
                     "ANTIGRAVITY_APP_DATA_DIR", "AGENT_BRIDGE_ADDRESS",
                     # Set when Claude runs the tests: a message must never reach that real session.
-                    "CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_PROJECT_DIR"):
+                    "CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_PROJECT_DIR",
+                    "CODEX_HOME", "CODEX_SQLITE_HOME"):
             self.env.pop(key, None)
         self.servers = []
         self.addCleanup(self._cleanup)

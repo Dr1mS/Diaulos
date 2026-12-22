@@ -114,9 +114,11 @@ foreach ($Name in 'agy-bridge', 'diaulos-remote') {
 # Mistral Vibe plugin, config.toml block and vibe-diaulos (vibe sessions are never touched, even with -Purge); same code as uninstall.sh.
 $VibeHome = if ($env:VIBE_HOME) { $env:VIBE_HOME } else { Join-Path $HOME '.vibe' }
 if ($Python) { & $Python (Join-Path $PSScriptRoot 'install\vibe_install.py') uninstall $BridgeHome $VibeHome }
+$CodexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
+if ($Python) { & $Python (Join-Path $PSScriptRoot 'install\codex_install.py') uninstall $BridgeHome $CodexHome }
 Remove-Item (Join-Path $BridgeHome 'bridge.py'), (Join-Path $BridgeHome 'mcp_channel.py'), (Join-Path $BridgeHome 'remote.py') -Force -ErrorAction SilentlyContinue
 Remove-Item (Join-Path $BridgeHome 'vibe_sessions.py'), (Join-Path $BridgeHome 'vibe_runner.py'), (Join-Path $BridgeHome 'vibe_plugin.py'),
     (Join-Path $BridgeHome 'vibe_mcp.py'), (Join-Path $BridgeHome 'vibe_hook.py'), (Join-Path $BridgeHome 'vibe_relay.py'),
-    (Join-Path $BridgeHome 'vibe_diaulos.py') -Force -ErrorAction SilentlyContinue
+    (Join-Path $BridgeHome 'vibe_diaulos.py'), (Join-Path $BridgeHome 'codex_sessions.py'), (Join-Path $BridgeHome 'codex_mcp.py') -Force -ErrorAction SilentlyContinue
 Remove-Item (Join-Path $BridgeHome '__pycache__') -Recurse -Force -ErrorAction SilentlyContinue
 if ($Purge -and (Test-Path $BridgeHome)) { Remove-Item $BridgeHome -Recurse -Force; Write-Host "purged $BridgeHome" }

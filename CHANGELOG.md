@@ -4,6 +4,10 @@ All notable changes to Diaulos. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+### Added
+
+- **OpenAI Codex.** Codex conversations join as a fourth kind of agent, `codex:<id>` (the last 12 hex digits of the thread id) or `codex:<name>`. A message goes through Codex's own `codex queue` (0.149.0 or later): it wakes an idle window, starts the next turn of a busy one, and a closed conversation runs one turn in the background. Codex answers with the tools `send` and `list_agents` of an MCP server `diaulos`, which the installer declares in one marked block of `~/.codex/config.toml`, after a backup. Tried for real on Windows with Codex CLI 0.179.0 and Claude Code 2.1.355. Not tried: a real Codex on Linux or macOS, and the desktop app. Journal §25.
+
 ## [0.5.0] - 2026-12-22
 
 ### Added

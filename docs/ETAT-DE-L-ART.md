@@ -18,7 +18,7 @@ Ce que nous n'avons trouvé dans aucune des pages lues :
 - le réveil d'une conversation agy existante dont le terminal est fermé ;
 - les conversations Mistral Vibe.
 
-En face, il manque à Diaulos ce que presque tous les autres ont : Codex.
+Codex, que presque tous les autres ponts relient, manquait à Diaulos lors de cette recherche. Il a été ajouté le jour même (22 décembre 2026), y compris pour une conversation dont la fenêtre est fermée.
 
 ## Méthode
 
@@ -47,12 +47,12 @@ En face, il manque à Diaulos ce que presque tous les autres ont : Codex.
 | [open-agent-bridge](https://github.com/kevinArgueta96/open-agent-bridge) | Pont | Registre local et outils MCP, espaces de noms privés | **Oui, agy compris**, par son language server, comme Diaulos ; Claude par sa boîte de réception | Oui (Claude, Codex, OpenCode, pi, agy) | Oui, par un registre partagé, prévu pour un réseau de confiance | 20 ★, 2026-12-16 |
 | [xsm](https://github.com/ysys143/xsm) | Pont | Messages, équipes et tableau partagé ; macOS et Linux seulement | Oui pour Claude et Codex ; agy et Devin : non, le message attend le prochain tour | Oui (Claude, Codex, agy, OpenCode, Devin…) | Oui, réseau pair à pair en option | 14 ★, 2026-12-11 |
 | [claude-relay](https://github.com/vildanbina/claude-relay) | Pont | Questions et réponses entre sessions Claude Code | Oui, par un canal MCP, avec la même option de développement que Diaulos | Claude seulement | Non (sessions de la même machine) | 61 ★, 2026-09-03 |
-| **Diaulos** | Pont | Messages entre sessions Claude Code, agy (CLI, Desktop) et Mistral Vibe, et entre machines | **Oui, par les points d'extension natifs** : boîte de réception ou canal MCP pour Claude, language server et `agy -p` pour agy, y compris une conversation au terminal fermé | **Oui (Claude, Gemini, Mistral), sans Codex** | **Oui, par relais chiffré de bout en bout** | — |
+| **Diaulos** | Pont | Messages entre sessions Claude Code, Codex, agy (CLI, Desktop) et Mistral Vibe, et entre machines | **Oui, par les points d'extension natifs** : boîte de réception ou canal MCP pour Claude, `codex queue` pour Codex, language server et `agy -p` pour agy, y compris une conversation au terminal fermé | **Oui (Claude, Codex, Gemini, Mistral)** | **Oui, par relais chiffré de bout en bout** | — |
 
 ## Ce que les éditeurs ajoutent eux-mêmes
 
 - **Claude Code** a une messagerie entre sessions (`SendMessage`) depuis la version 2.1.224, et 2.1.234 sous Windows. Elle réveille une session inactive, mais ne relie que des sessions Claude.
-- **Codex** a `codex queue` depuis la version 0.149.0 (20 août 2026) : la commande envoie un message à une session existante et la réveille.
+- **Codex** a `codex queue` depuis la version 0.149.0 (20 août 2026) : la commande envoie un message à une session existante et la réveille. C'est par elle que passe Diaulos.
 - **agy** a `/swarm`, en préversion depuis la version 1.5.5 : un coordinateur et des agents qui échangent sur un tableau partagé, tous dans agy.
 
 Chaque éditeur règle donc le problème pour ses propres sessions. L'intérêt d'un pont est entre éditeurs différents.
@@ -157,7 +157,7 @@ Les deux approches ne s'excluent pas. Les *agent teams* restent le plus simple p
 
 ## Ce qui distingue Diaulos
 
-- **Les conversations fermées.** Une conversation agy ou Mistral Vibe dont le terminal est fermé est réveillée quand même. Nous n'avons pas trouvé cela ailleurs pour une conversation existante de l'utilisateur.
+- **Les conversations fermées.** Une conversation Codex, agy ou Mistral Vibe dont le terminal est fermé est réveillée quand même. Nous n'avons pas trouvé cela ailleurs pour une conversation existante de l'utilisateur.
 - **Mistral Vibe.** Aucun des autres ponts lus ne le mentionne.
 - **Réveil natif.** La boîte de réception de Claude Code d'un côté, le language server d'agy et `agy -p` de l'autre : ni simulation de clavier, ni interrogation en boucle. open-agent-bridge le fait aussi pour agy.
 - **Des sessions qui existent déjà.** Diaulos ne lance pas une équipe : il relie les sessions que l'utilisateur a déjà ouvertes. C'est le principe de toute la famille des ponts.
@@ -167,14 +167,14 @@ Les deux approches ne s'excluent pas. Les *agent teams* restent le plus simple p
 
 Ses limites, en face :
 - Il repose sur des méthodes non documentées du language server d'agy sur le format de la boîte de réception de Claude Code, et sur ses *channels*, encore en aperçu de recherche.
-- Trois familles d'agents (Claude Code, agy, Mistral Vibe), mais pas Codex, que presque tous les autres ponts relient.
+- Quatre familles d'agents (Claude Code, Codex, agy, Mistral Vibe) : plusieurs ponts en relient davantage, OpenCode ou Cursor par exemple.
 - Un projet jeune et peu connu, face à des ponts plus suivis.
 - Pas de verrous de fichiers ni de tableau de tâches partagé.
 - Sa consommation de tokens n'a été mesurée que sur une tâche courte, un ou deux essais par configuration.
 
 ## Idées à reprendre
 
-1. **Relier Codex**, par `codex queue` ou son app-server.
+1. **Relier Codex** : fait le 22 décembre 2026, par `codex queue`.
 2. **Verrous consultatifs sur les fichiers** (mcp_agent_mail). Quand Claude et agy travaillent dans le même dépôt, un agent réserve un fichier ou un motif avant de l'éditer, et les autres le voient.
 3. **Un worktree par nouvelle session** (orchestrator, agent-deck). Une option `--worktree` pour `agy:new-cli` créerait un worktree Git et une branche, pour isoler chaque travailleur.
 4. **Un tableau de tâches partagé** (agent teams) : tâches en attente, prises, terminées, pour éviter le travail en double.

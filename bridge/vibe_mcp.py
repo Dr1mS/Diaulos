@@ -25,8 +25,12 @@ import bridge  # noqa: E402  (bridge.py ships next to this file)
 SERVER_NAME = "diaulos"
 MAX_PROTOCOL = "2025-06-18"
 MAX_FAILURES = 2
+# codex_mcp.py is this server with other values for these, and another me().
+LOG = "vibe-mcp.log"
+NO_ADDRESS = "this vibe session has no Diaulos address yet (its session_start hook did not run)"
 INSTRUCTIONS = ("Diaulos, the agent bridge: `send` messages another agent (a Claude Code session claude:<name>, "
-                "an agy conversation agy:<id or name>, another vibe conversation vibe:<suffix or name>, a program "
+                "an agy conversation agy:<id or name>, another vibe conversation vibe:<suffix or name>, a Codex conversation "
+                "codex:<id or name>, a program "
                 "ext:<name>, or a session on a paired machine remote:<machine>/<address>). Messages to you arrive "
                 "as <bridge-message> blocks. If `send` answers with an error, do not call it again for that "
                 "address: say so in your answer.")
@@ -54,7 +58,7 @@ _failures = {}
 
 def log(text):
     try:
-        path = bridge._path("state", "vibe-mcp.log")
+        path = bridge._path("state", LOG)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "a", encoding="utf-8") as f:
             f.write("%s pid %d %s\n" % (bridge._now(), os.getpid(), text))
@@ -72,21 +76,21 @@ def text_result(text, is_error=False):
     return {"content": [{"type": "text", "text": text}], "isError": is_error}
 
 
-def me():
-    """This conversation's address, from the vibe-current file of our vibe-app-server, or None."""
+def me(meta):
+    """This conversation's address, from the vibe-current file of our vibe-app-server, or None.
+    `meta` is the `_meta` of the tool call."""
     vs = bridge._vibe()
     record = vs.read_current(vs.app_server_pid())
     return record["address"] if record else None
 
 
-def send(args):
+def send(args, meta):
     to, text = args.get("to"), args.get("text")
     if not isinstance(to, str) or not to or not isinstance(text, str):
         return text_result("`to` and `text` must be strings", is_error=True)
-    sender = me()
+    sender = me(meta)
     if not sender:
-        return text_result("this vibe session has no Diaulos address yet (its session_start hook did not run)",
-                           is_error=True)
+        return text_result(NO_ADDRESS, is_error=True)
     if _failures.get(to, 0) >= MAX_FAILURES:
         return text_result("stopped: sending to %s failed twice, do not call send for it again" % to, is_error=True)
     try:
@@ -102,11 +106,11 @@ def send(args):
     return text_result("sent %s from %s to %s (%s)" % (msg["id"], sender, msg["to"], msg["where"]))
 
 
-def list_agents(args):
+def list_agents(args, meta):
     days = None if args.get("all") else args.get("days") or bridge.RECENT_DAYS
     if not isinstance(days, (int, type(None))) or isinstance(days, bool) or (days is not None and days < 1):
         return text_result("`days` must be a positive integer", is_error=True)
-    mine = me()
+    mine = me(meta)
     try:
         found = bridge.peers(days=days)
     except SystemExit as e:
@@ -133,10 +137,11 @@ def handle(msg):
     elif method == "tools/call":
         params = msg.get("params") or {}
         name, args = params.get("name"), params.get("arguments") or {}
+        meta = params.get("_meta") or {}
         if name == "send":
-            value = send(args)
+            value = send(args, meta)
         elif name == "list_agents":
-            value = list_agents(args)
+            value = list_agents(args, meta)
         else:
             value = text_result("unknown tool %s" % name, is_error=True)
         write({"jsonrpc": "2.0", "id": req_id, "result": value})

@@ -66,6 +66,7 @@ EOF
 
 # Mistral Vibe plugin, config.toml block and vibe-diaulos (vibe sessions are never touched, even with --purge).
 python3 "$REPO/install/vibe_install.py" uninstall "$BRIDGE_HOME" "${VIBE_HOME:-$HOME/.vibe}"
+python3 "$REPO/install/codex_install.py" uninstall "$BRIDGE_HOME" "${CODEX_HOME:-$HOME/.codex}"
 
 if command -v claude >/dev/null; then
   claude mcp remove -s user agent-bridge >/dev/null 2>&1 && echo "removed claude mcp server"
@@ -101,7 +102,8 @@ rm -f "$BRIDGE_HOME/claude-channel.sh"
 rm -rf "$HOME/.claude/skills/agy-bridge" "$HOME/.claude/skills/diaulos-remote" && echo "removed claude skills"
 rm -f "$BRIDGE_HOME/bridge.py" "$BRIDGE_HOME/mcp_channel.py" "$BRIDGE_HOME/remote.py" "$BRIDGE_HOME/state/agy.auto-relay"
 rm -f "$BRIDGE_HOME/vibe_sessions.py" "$BRIDGE_HOME/vibe_runner.py" "$BRIDGE_HOME/vibe_plugin.py" \
-      "$BRIDGE_HOME/vibe_mcp.py" "$BRIDGE_HOME/vibe_hook.py" "$BRIDGE_HOME/vibe_relay.py" "$BRIDGE_HOME/vibe_diaulos.py"
+      "$BRIDGE_HOME/vibe_mcp.py" "$BRIDGE_HOME/vibe_hook.py" "$BRIDGE_HOME/vibe_relay.py" "$BRIDGE_HOME/vibe_diaulos.py" \
+      "$BRIDGE_HOME/codex_sessions.py" "$BRIDGE_HOME/codex_mcp.py"
 rm -rf "$BRIDGE_HOME/__pycache__"
 if [ "${1:-}" = "--purge" ]; then
   rm -rf "$BRIDGE_HOME" && echo "purged $BRIDGE_HOME"

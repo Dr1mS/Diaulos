@@ -1,6 +1,6 @@
 ---
 name: agy-bridge
-description: Talk to agy (Google Antigravity CLI / Gemini) sessions and to other Claude Code sessions running on this machine through the agent bridge in ~/.agent-bridge. Use when the user asks to message, delegate to, wake, or coordinate with agy or another Claude session, or to receive their replies.
+description: Talk to agy (Google Antigravity CLI / Gemini), OpenAI Codex and Mistral Vibe sessions, and to other Claude Code sessions running on this machine through the agent bridge in ~/.agent-bridge. Use when the user asks to message, delegate to, wake, or coordinate with agy, Codex, vibe or another Claude session, or to receive their replies.
 ---
 
 # Agent bridge: Claude Code ↔ agy ↔ Claude Code
@@ -9,9 +9,9 @@ The bridge is a file mailbox in `~/.agent-bridge`. It works from any directory a
 
 ## Receiving messages
 
-**MCP channel (preferred).** If this session was started with `claude --dangerously-load-development-channels server:agent-bridge`, messages arrive on their own as `<channel source="agent-bridge" from="..." msg_id="...">`. Each one starts a new turn, and nothing needs polling. An agy conversation renamed with `/rename` is also reachable as `agy:<name>`. This session's address is `claude:<session name>` and follows `/rename`; `list_agents` marks the current one `(you)`.
+**On their own (preferred).** From Claude Code 2.1.224 (2.1.234 on Windows), messages arrive in this session's own inbox, as `<agent-bridge from="..." msg_id="..." note="...">`. If this session was started with `claude --dangerously-load-development-channels server:agent-bridge`, they may also arrive as `<channel source="agent-bridge" from="..." msg_id="...">`. Each one starts a new turn, and nothing needs polling. An agy conversation renamed with `/rename` is also reachable as `agy:<name>`. This session's address is `claude:<session name>` and follows `/rename`; `list_agents` marks the current one `(you)`.
 
-**Fallback without the channel.** Start a Monitor on the shared `claude` inbox:
+**Fallback, when `list` does not show this session.** Start a Monitor on the shared `claude` inbox:
 
 ```
 Monitor(command: "python3 -u ~/.agent-bridge/bridge.py watch claude", timeout_ms: 1800000)
@@ -21,10 +21,10 @@ It expires after 30 min at most; start it again if the conversation is still goi
 
 ## Sending messages
 
-With the channel, use the `send` and `list_agents` tools of the `agent-bridge` MCP server. Without it:
+Use the `send` and `list_agents` tools of the `agent-bridge` MCP server. Without them:
 
 ```
-python3 ~/.agent-bridge/bridge.py list                     # live agy, Claude and vibe sessions
+python3 ~/.agent-bridge/bridge.py list                     # live agy, Claude, vibe and Codex sessions
 python3 ~/.agent-bridge/bridge.py send agy "<text>"        # the only other active agy session
 python3 ~/.agent-bridge/bridge.py send agy@<workspace-substring> "<text>"
 python3 ~/.agent-bridge/bridge.py send claude:<name> "<text>"
@@ -37,6 +37,8 @@ To reply to a message, use its `from` address as the recipient. agy sessions can
 `agy:new-cli` and `agy:new-cli@<name>` start a new agy CLI conversation instead, with `agy -p`, in your directory unless `--workspace` says otherwise; the bridge sends you its address once its first turn is done. An agy CLI conversation that `list` shows with `no process` is not lost: a message to it runs `agy -p --conversation <id>` in its directory, one turn per batch of messages.
 
 A Mistral Vibe 3 conversation is `vibe:<id>` (the last 12 hex digits of its session id, the same after `/compact`; `/clear` starts a new conversation with a new id), or `vibe:<name>` once renamed with `/rename`. A vibe TUI opened through Diaulos (`vibe-diaulos`, or a plain `vibe` with the installer's shell function) is woken by the message, even when idle (`list` says "TUI: wakes on message"). A TUI opened with the plain vibe gets the message with the person's next message ("TUI: no relay, delivers at next message"). A closed one (`closed: wakes in print mode (vibe --prompt-file)`) is woken with vibe in print mode (`vibe --prompt-file`): one background turn per batch of messages, in its directory. `vibe:new` and `vibe:new@<name>` start a new vibe conversation with vibe in print mode, in your directory unless `--workspace` says otherwise; the bridge then sends you its address.
+
+An OpenAI Codex conversation is `codex:<id>` (the last 12 hex digits of its id) or `codex:<name>`. A message wakes it whether its TUI is open or closed; a message sent during a turn starts the next one. A closed conversation runs in the background, with its own permissions. Codex answers with the `send` tool of its MCP server `diaulos`.
 
 An `ext:<name>` address is a program connected to the bridge (a bot, a CI job, a script). It is live while it runs `bridge.py watch ext:<name> --json`; reply to it with `send` like to any agent.
 

@@ -420,6 +420,20 @@ Le 22 décembre 2026, sous Windows, avec Claude Code 2.1.355. L'idée vient de l
 - **Claude ne voit pas le champ `from`** de ces messages, et cherchait à répondre par `SendMessage`. La balise du pont porte l'expéditeur et la façon de répondre.
 - **Essai réel** : deux sessions Haiku lancées sans option, un ping et un pong par le pont, 7 secondes.
 
+## 25. OpenAI Codex
+
+Le 22 décembre 2026, sous Windows, avec la CLI Codex 0.179.0. C'était le manque relevé par l'état de l'art : presque tous les autres ponts relient Codex.
+
+- **La voie d'entrée existe déjà** : `codex queue` met un message dans la file d'une conversation. Essayé fenêtre inactive, pendant un tour, fenêtre fermée et fenêtre ouverte avec `--no-daemon` : livré une seule fois à chaque fois.
+- **Fenêtre fermée** : il faut le serveur local de Codex. `--resume` ne le démarre pas, contrairement à ce que laisse croire son nom ; `codex app-server daemon start` le fait en moins d'une seconde.
+- **Le message arrive comme un message de l'utilisateur**, sans expéditeur. Il est donc placé dans la même balise que pour la boîte de Claude.
+- **Qui parle ?** Codex ne donne aucune variable à ses serveurs MCP, mais chaque appel d'outil porte l'identifiant de la conversation, dans `_meta.threadId`.
+- **`codex.cmd`** : sous Windows, un message passé par ce fichier serait interprété par `cmd.exe` (`%`, `&`, guillemets). Le pont lance `node` directement.
+- **Essai réel**, Claude Haiku et Codex (GPT-6-Luna) : « combien font 6 fois 7 ? », réponse « 42 » en 3 s ; fenêtre Codex fermée, « ton calcul précédent plus 1 ? », réponse « 43 » en 2 s.
+- **Permissions** : conversation fermée, priée d'écrire hors de son dossier. Codex a refusé et l'a dit, sans attendre d'accord.
+- **Écarté : les hooks de Codex**, qui auraient donné son adresse à la conversation. Codex demande à une personne d'approuver chacun, et `_meta` suffit.
+- **Pas essayé** : Codex sous Linux et macOS, et son application de bureau.
+
 ## Pistes pour agy CLI (pour plus tard)
 
 - **Le tour perdu au premier message** : pas de solution par les hooks (§19). À revoir si agy ajoute un type d'étape qui lance une commande.
