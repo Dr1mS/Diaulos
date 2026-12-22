@@ -9,7 +9,6 @@ All notable changes to Diaulos. The format follows [Keep a Changelog](https://ke
 ### Added
 
 - **A Claude Code plugin.** `/plugin install diaulos --marketplace Dr1mS/Diaulos` replaces `git clone` and the installer for Claude Code, and `/diaulos:setup` connects Codex, agy and Mistral Vibe. The plugin finds Python by itself, and stays silent when the installer's setup is already there.
-
 - **OpenAI Codex.** Codex conversations join as a fourth kind of agent, `codex:<id>` (the last 12 hex digits of the thread id) or `codex:<name>`. A message goes through Codex's own `codex queue` (0.149.0 or later): it wakes an idle window, starts the next turn of a busy one, and a closed conversation runs one turn in the background. Codex answers with the tools `send` and `list_agents` of an MCP server `diaulos`, which the installer declares in one marked block of `~/.codex/config.toml`, after a backup. Tried for real on Windows with Codex CLI 0.179.0 and Claude Code 2.1.355. Not tried: a real Codex on Linux or macOS, and the desktop app. Journal §25.
 - READMEs: a real screen recording of Claude Code and Codex, in one take, instead of the animated illustration.
 
@@ -100,7 +99,8 @@ All notable changes to Diaulos. The format follows [Keep a Changelog](https://ke
 - Windows support.
 - Fixes from a cross audit with agy. Journal §13.
 
-[Unreleased]: https://github.com/Dr1mS/Diaulos/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Dr1mS/Diaulos/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Dr1mS/Diaulos/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Dr1mS/Diaulos/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Dr1mS/Diaulos/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Dr1mS/Diaulos/compare/v0.2.0...v0.3.0
