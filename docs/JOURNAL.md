@@ -434,6 +434,18 @@ Le 22 décembre 2026, sous Windows, avec la CLI Codex 0.179.0. C'était le manqu
 - **Écarté : les hooks de Codex**, qui auraient donné son adresse à la conversation. Codex demande à une personne d'approuver chacun, et `_meta` suffit.
 - **Pas essayé** : Codex sous Linux et macOS, et son application de bureau.
 
+## 26. Le plugin Claude Code
+
+Le 22 décembre 2026, avec Claude Code 2.1.355. But : une seule commande pour installer, au lieu de `git clone` puis d'un script.
+
+- **Un dépôt peut être à la fois plugin et catalogue** (`source: "./"`). `/plugin install diaulos --marketplace Dr1mS/Diaulos` suffit. Essayé depuis GitHub dans un profil vierge.
+- **Le plugin ne relie que Claude Code.** Codex, agy et vibe ont chacun leur propre configuration : `/diaulos:setup` lance l'installeur pour eux.
+- **Quel Python ?** Le nom varie selon le système (`python3`, `python`, `py`). Un petit lanceur prend le premier qui a la version 3.8 ou plus.
+- **Deux installations en même temps** : le serveur du plugin se tait si celui de l'installeur est déjà déclaré. Sinon, les deux liraient la même boîte.
+- **Un message dès le premier tour** : Claude répondait « je n'ai pas d'outil `send` ». La session est joignable avant que Claude Code ait annoncé ses outils à Claude, et « the send tool of agent-bridge » ne suffisait pas pour le chercher. La balise donne maintenant le nom exact. Deux sessions Haiku avec le seul plugin : ping et pong en 11 secondes.
+- **Le désinstalleur Windows** s'arrêtait en route quand Windows ne donne pas de chemin pour le profil PowerShell. Trouvé en l'essayant dans un profil vide.
+- **Pas essayé** : le plugin dans une vraie session sous Linux (les lanceurs et l'installeur, si).
+
 ## Pistes pour agy CLI (pour plus tard)
 
 - **Le tour perdu au premier message** : pas de solution par les hooks (§19). À revoir si agy ajoute un type d'étape qui lance une commande.

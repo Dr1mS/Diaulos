@@ -22,12 +22,13 @@ import time
 import unittest
 import urllib.parse
 import urllib.request
+import uuid
 from datetime import datetime, timedelta, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BRIDGE = os.path.join(ROOT, "bridge", "bridge.py")
 FAKES = os.path.join(ROOT, "tests", "fakes")
-TOKEN = "FAKE-CSRF-TOKEN-0123456789"
+TOKEN = uuid.uuid4().hex  # for the fake language server; means nothing outside a test run
 LINUX = sys.platform.startswith("linux")
 WINDOWS = os.name == "nt"
 

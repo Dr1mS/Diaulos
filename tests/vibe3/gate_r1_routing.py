@@ -3,10 +3,10 @@ tests/vibe3/gates_relay.py, routed by bridge/vibe_diaulos.py to a stub vibe. No 
 
     python3 tests/vibe3/gate_r1_routing.py <repo> <empty throwaway folder>
 """
-import json, os, re, subprocess, sys
+import ast, json, os, re, subprocess, sys
 repo, out = sys.argv[1], sys.argv[2]
 src = open(os.path.join(repo, "tests/vibe3/gates_relay.py"), encoding="utf-8").read()
-uses = eval(re.search(r"uses = (\[\[.*?\]\])\n", src, re.S).group(1))
+uses = ast.literal_eval(re.search(r"uses = (\[\[.*?\]\])\n", src, re.S).group(1))
 stub_log = os.path.join(out, "stub-args.jsonl"); stub = os.path.join(out, "stub-vibe")
 open(stub, "w").write("#!%s\nimport json, sys\nwith open(%r, 'a') as f:\n    f.write(json.dumps(sys.argv[1:]) + '\\n')\n" % (sys.executable, stub_log))
 os.chmod(stub, 0o755)
