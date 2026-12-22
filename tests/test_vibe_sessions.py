@@ -270,7 +270,8 @@ class BridgeVibeTest(VibeSetup):
 
     def test_send_to_a_closed_conversation_starts_one_vibe_run(self):
         address = "vibe:" + SUFFIX["renamed"]
-        self.send("vibe:review_bot", "first")
+        self.assertIn(f"to {address} (in its inbox; closed: wakes in print mode (vibe --prompt-file))",
+                      self.send("vibe:review_bot", "first").stdout)
         runner = self.peer(address).get("runner_pid")
         self.assertIsInstance(runner, int, self.peer(address))
         self.assertTrue(os.path.exists(os.path.join(self.bridge_home, "state", f"vibe-{SUFFIX['renamed']}.log")))

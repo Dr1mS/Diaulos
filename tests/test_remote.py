@@ -194,7 +194,8 @@ class RemoteTest(BridgeTest):
 
     def test_message_reply_and_refusal_between_two_machines(self):
         a, b = self.two_machines(allow_b=["claude"])
-        self.run_in(a, "send", "remote:bob/claude", "hello from A", "--from", "claude")
+        sent = self.run_in(a, "send", "remote:bob/claude", "hello from A", "--from", "claude")
+        self.assertIn("to remote:bob (queued; ", sent.stdout)
         got = self.wait_in(b, "claude")
         self.assertEqual([(m["from"], m["body"]) for m in got], [("remote:alice/claude", "hello from A")])
         # B answers the `from` it got; A allows nothing first, but A's `claude` wrote to bob.

@@ -179,7 +179,7 @@ class McpTest(Setup):
         self.write_current(self.proc.pid)  # the vibe-app-server: bash exec'd into it
         text, error = self.tool("send", to="claude", text="hello from vibe")
         self.assertFalse(error, text)
-        self.assertIn("from %s to claude" % ADDRESS, text)
+        self.assertIn("from %s to claude (in its inbox; " % ADDRESS, text)
         (msg,) = self.inbox("claude")
         self.assertEqual((msg["from"], msg["body"]), (ADDRESS, "hello from vibe"))
         text, error = self.tool("list_agents")

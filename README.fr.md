@@ -157,14 +157,14 @@ Le destinataire répond à l'adresse `from` du message qu'il a reçu.
 | `ext:<nom>` | Un programme branché avec `watch ext:<nom>` |
 | `remote:<machine>/<adresse>` | Une session d'une machine appairée, par ex. `remote:laptop/claude:review` |
 
-`bridge.py` désigne `~/.agent-bridge/bridge.py`. Les outils MCP de Claude Code prennent les mêmes adresses et les mêmes options. Le `send` de vibe prend les mêmes adresses, et `workspace` pour `agy:new`, `agy:new-cli` et `vibe:new`. La réponse de `send` donne l'adresse trouvée, pas celle que vous avez tapée : `send vibe:docs …` répond `sent <id> … to vibe:8d1107699082`. `list` montre quel nom va avec quel id.
+`bridge.py` désigne `~/.agent-bridge/bridge.py`. Les outils MCP de Claude Code prennent les mêmes adresses et les mêmes options. Le `send` de vibe prend les mêmes adresses, et `workspace` pour `agy:new`, `agy:new-cli` et `vibe:new`. La réponse de `send` donne l'adresse trouvée, pas celle que vous avez tapée : `send vibe:docs …` répond `sent <id> … to vibe:8d1107699082`, puis, entre parenthèses, où le message attend et ce qui réveille le destinataire, par ex. `(in its inbox; MCP channel: wakes on message)`. Cela ne dit pas que le message a été lu : seule une réponse le prouve. `list` montre quel nom va avec quel id.
 
 | Commande | Effet |
 |---|---|
 | `bridge.py list [--days N \| --all]` | Les sessions actives, et la façon dont chacune est réveillée. Conversations agy des 7 derniers jours, des N derniers jours, ou de tout âge |
 | `bridge.py send <dest> <texte…> [--workspace <dossier>] [--from <adresse>]` | Envoie un message ; `-` comme texte le lit sur l'entrée standard. Les options doivent venir en dernier : ailleurs, elles font partie du texte |
 | `--workspace <dossier>` | Avec `agy:new` / `agy:new-cli` / `vibe:new` : où travaille la nouvelle session (pour `agy:new`, aussi le nom d'un workspace Desktop) |
-| `--from <adresse>` | Adresse de l'expéditeur, pour un programme ou un script (agy la remplit lui-même). Vers une autre machine, seulement une adresse `ext:` |
+| `--from <adresse>` | Adresse de l'expéditeur, pour un programme ou un script : `ext:<nom>` (agy la remplit lui-même). Un nom libre comme `ci` est refusé : écrivez `ext:ci`. Vers une autre machine, seulement une adresse `ext:` |
 | `bridge.py watch <adresse> [--json]` | Affiche chaque nouveau message pour cette adresse, sans fin |
 | `bridge.py recv <adresse> [--json]` | Affiche et archive une fois les messages en attente |
 | `bridge.py ensure-relay` | Depuis un shell agy : lance le relais qui réveille cet agy (un rappel le demande à agy) |

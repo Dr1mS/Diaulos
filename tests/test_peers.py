@@ -252,7 +252,8 @@ class CaseTest(PeerFiles):
     def test_another_case_reaches_the_session(self):
         for to in ("claude:diaulos-test", "claude:DIAULOS-TEST", "claude:before-1"):
             with self.subTest(to=to):
-                self.assertIn("to claude:Diaulos-test", self.send(to, to, "ext:tester").stdout)
+                self.assertIn("to claude:Diaulos-test (in its inbox; MCP channel: wakes on message)",
+                              self.send(to, to, "ext:tester").stdout)
                 self.assertEqual(self.bodies("claude:Diaulos-test"), [to])
 
     def test_another_case_reaches_a_session_that_already_has_an_inbox(self):

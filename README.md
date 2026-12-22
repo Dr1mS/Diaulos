@@ -157,14 +157,14 @@ The receiver answers to the `from` address of the message it got.
 | `ext:<name>` | A program connected with `watch ext:<name>` |
 | `remote:<machine>/<address>` | A session on a paired machine, e.g. `remote:laptop/claude:review` |
 
-`bridge.py` is `~/.agent-bridge/bridge.py`. The MCP tools of Claude Code take the same addresses and options. vibe's `send` takes the same addresses, and `workspace` for `agy:new`, `agy:new-cli` and `vibe:new`. The answer of `send` gives the address it resolved, not the one you typed: `send vibe:docs …` answers `sent <id> … to vibe:8d1107699082`. `list` shows which name goes with which id.
+`bridge.py` is `~/.agent-bridge/bridge.py`. The MCP tools of Claude Code take the same addresses and options. vibe's `send` takes the same addresses, and `workspace` for `agy:new`, `agy:new-cli` and `vibe:new`. The answer of `send` gives the address it resolved, not the one you typed: `send vibe:docs …` answers `sent <id> … to vibe:8d1107699082`, then, in parentheses, where the message waits and what wakes the recipient, e.g. `(in its inbox; MCP channel: wakes on message)`. It does not say that the message was read: only an answer does. `list` shows which name goes with which id.
 
 | Command | What it does |
 |---|---|
 | `bridge.py list [--days N \| --all]` | Live sessions and how each one gets woken. agy conversations of the last 7 days, or N days, or any age |
 | `bridge.py send <to> <text…> [--workspace <dir>] [--from <address>]` | Send a message; `-` as text reads it from stdin. The options must come last: anywhere else they are part of the text |
 | `--workspace <dir>` | With `agy:new` / `agy:new-cli` / `vibe:new`: where the new session works (for `agy:new`, also a Desktop workspace name) |
-| `--from <address>` | Sender address, for a program or a script (agy fills it in itself). To another machine, only an `ext:` address |
+| `--from <address>` | Sender address, for a program or a script: `ext:<name>` (agy fills it in itself). A free name such as `ci` is refused: write `ext:ci`. To another machine, only an `ext:` address |
 | `bridge.py watch <address> [--json]` | Print each new message for that address, forever |
 | `bridge.py recv <address> [--json]` | Print and archive the waiting messages once |
 | `bridge.py ensure-relay` | From an agy shell: start the relay that wakes this agy (agy is reminded to) |

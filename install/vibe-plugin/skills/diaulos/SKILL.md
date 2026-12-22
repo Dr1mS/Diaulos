@@ -14,7 +14,8 @@ after `/rename`. The session start line tells it: "Diaulos: this conversation is
 
 The MCP server `diaulos` gives two tools:
 
-- `send(to, text)`: sends `text` to the agent at `to`. The answer says `sent <id> from <you> to <address>`.
+- `send(to, text)`: sends `text` to the agent at `to`. The answer says `sent <id> from <you> to <address>`,
+  then where the message waits and what wakes the agent. It does not say that the agent read it.
 - `list_agents()`: one line per reachable agent, yours marked `(you)`. `all: true` lists every
   conversation, whatever its age; `days: N` the last N days (7 by default).
 

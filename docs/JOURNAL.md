@@ -392,6 +392,20 @@ Les heures sont en UTC (16:26 heure locale). Aller-retour de 3 à 19 s, le temps
 - **Validation** : le jalon J1 a été validé le 12 nov. 2026 à 14:38 (heure de Paris). Le chef d'équipe l'a relayé. La décision porte sur les dix critères, `vibe-acp` compris. En ACP, le seul garde-fou de coût retenu est `max_turns`.
 - **Suite** : J2, le code. On commence par les faux `vibe-acp` et `FakeVibeApp` dans `tests/fakes/` (T5a).
 
+## 23. Vérification avec Claude Code 2.1.355, et ce qu'on a choisi de ne pas faire
+
+Le 22 décembre 2026, sous Windows, entre deux sessions du même dossier, `claude:Diaulos` et `claude:Diaulos-test`.
+
+- **Ce qui marchait encore** : le réveil d'une session inactive dans les deux sens, la livraison pendant un tour, les accents et les balises, `/rename`, les anciennes adresses.
+- **Trois défauts corrigés** :
+  - l'option du canal prend une liste : écrite avec une espace, elle avalait le prompt de `claude "mon prompt"`. Les lanceurs l'écrivent avec `=` ;
+  - `claude:harnais-52`, fermée le 31 octobre, était de nouveau listée, car Windows avait donné son pid à Firefox. Les fiches sans `beat` suivent maintenant la même règle que les autres ;
+  - `claude:diaulos-test` était refusé alors que `Diaulos-test` tournait.
+- **Comparaison avec `SendMessage`** (un essai par voie) : 0,02 à 0,03 s de livraison, contre 0,2 à 0,9 s par le pont, dont la boîte est lue chaque seconde. La balise de `SendMessage` n'a ni identifiant ni heure d'envoi, mais elle rappelle à chaque message que l'expéditeur n'est pas l'utilisateur. D'où l'attribut `note`.
+- **Échappement** : dans la transcription, Claude Code écrit `<\/channel>` pour un `</channel>` du corps et `&quot;` pour un guillemet de `from`. Le pont n'a donc pas à le faire. Essai fait pendant un tour, pas sur une session inactive.
+- **Écarté : un accusé « pris en charge »** dans la réponse de `send`. Il serait parfois faux : deux sessions `claude -p` lancées avec le canal ont vidé leur boîte, et Claude a répondu qu'il n'avait reçu aucun message. `send` dit seulement où le message attend et ce qui réveille le destinataire.
+- **Écarté : un envoi à plusieurs destinataires.** Sur 2 107 messages en deux mois, aucun agent n'a envoyé le même texte à plusieurs autres. Les 5 cas trouvés viennent d'un programme (`ext:salle`), qui peut faire une boucle. Avec un appel par destinataire, l'expéditeur sait aussi lequel a échoué. À revoir si un agent envoie régulièrement le même long texte à trois autres ou plus.
+
 ## Pistes pour agy CLI (pour plus tard)
 
 - **Le tour perdu au premier message** : pas de solution par les hooks (§19). À revoir si agy ajoute un type d'étape qui lance une commande.

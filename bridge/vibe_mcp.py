@@ -99,7 +99,7 @@ def send(args):
         log("send failed: %r" % (e,))
         return text_result("error: send failed: %r" % (e,), is_error=True)
     log("sent %s from %s to %s" % (msg["id"], sender, msg["to"]))
-    return text_result("sent %s from %s to %s" % (msg["id"], sender, msg["to"]))
+    return text_result("sent %s from %s to %s (%s)" % (msg["id"], sender, msg["to"], msg["where"]))
 
 
 def list_agents(args):

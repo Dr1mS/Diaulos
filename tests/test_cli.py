@@ -50,7 +50,9 @@ class CliTest(BridgeTest):
         self.assertNotIn('"Sub"', everything, "a subagent is listed")
 
     def test_messages_wake_a_sleeping_conversation_in_one_turn(self):
-        self.send("agy:Old CLI", "first")
+        # Said as it was before the send: cli-run, started by it, takes the relay's place at once.
+        self.assertIn(f"to agy:{OLD} (in its inbox; agy CLI, no process: wakes with agy -p)",
+                      self.send("agy:Old CLI", "first").stdout)
         self.send(f"agy:{OLD[:8]}", "second")
         pong = self.wait_inbox("claude")
         self.assertTrue(pong and pong[0]["from"] == f"agy:{OLD}", pong)
@@ -87,7 +89,7 @@ class CliTest(BridgeTest):
 
     def test_new_cli_defaults_to_the_sender_directory(self):
         proc = self.bridge("send", "agy:new-cli", "here", "--from", "claude", env={}, check=True)
-        self.assertIn("agy:new-cli", proc.stdout)
+        self.assertIn("to agy:new-cli (queued; starts a new conversation)", proc.stdout)
         self.assertTrue(self.wait_inbox("claude", count=2))
         self.assertEqual(self.agy_runs()[0]["cwd"], os.getcwd())
 

@@ -108,6 +108,27 @@ def _name(address):
     return address.replace(":", "-")
 
 
+def _check_sender(sender):
+    """Exit unless `sender` is an address: what the recipient reads as `from`, and answers to.
+
+    Accepted: `agy`, `claude`, `ext` or `vibe`, alone or with a name, and the two forms the
+    gateway writes, `remote:<machine>` (its own notices) and `remote:<machine>/<address there>`.
+    Local senders are still not authenticated: this checks the form, not who sends.
+    """
+    local = sender
+    if sender.startswith("remote:"):
+        machine, slash, local = sender[7:].partition("/")
+        if not PEER_NAME_RE.fullmatch(machine):
+            local = ""
+        elif not slash:
+            return
+    if ADDRESS_RE.fullmatch(local):
+        return
+    name = re.sub(r"[^A-Za-z0-9_.-]+", "_", sender[4:] if sender.startswith("ext:") else sender).strip("_.")
+    sys.exit(f"invalid sender {sender!r}: a program or a script is ext:<name>, with letters, digits, "
+             f"'.', '_' and '-' only, e.g. --from ext:{name or 'ci'}. The message was not sent.")
+
+
 def _dir(kind, address):
     path = _path(kind, _name(address))
     os.makedirs(path, exist_ok=True)
@@ -537,7 +558,7 @@ def _vibe_peers(days=RECENT_DAYS):
     return sorted(found.values(), key=lambda p: p["address"])
 
 
-def _describe_vibe(peer):
+def _how_vibe(peer):
     how = {"relay": "TUI: wakes on message",
            "off": "TUI: relay stopped waking (3 failures), delivers at next message",
            "tui": "TUI: no relay, delivers at next message"}.get(peer.get("wake"))
@@ -547,9 +568,7 @@ def _describe_vibe(peer):
         how = "closed: wakes in print mode (vibe --prompt-file)"
     elif how is None:
         how = "closed: waits until reopened (no vibe command)"
-    label = peer.get("name") or re.sub(r'[\s"]+', " ", peer.get("title") or "").strip()[:60]
-    name = f"  \"{label}\"" if label else ""
-    return f"{peer['address']}{name}  {peer.get('workspace') or '?'}  {how}"
+    return how
 
 
 def _wake_vibe(address):
@@ -572,7 +591,9 @@ def _agy_peers():
 
 def describe(peer):
     if peer["address"].startswith("vibe:"):
-        return _describe_vibe(peer)
+        label = peer.get("name") or re.sub(r'[\s"]+', " ", peer.get("title") or "").strip()[:60]
+        name = f"  \"{label}\"" if label else ""
+        return f"{peer['address']}{name}  {peer.get('workspace') or '?'}  {_how(peer)}"
     if peer.get("remote"):
         if peer["address"] == f"remote:{peer['remote']}":
             state = "gateway running" if peer["gateway_alive"] else "gateway stopped: starts on the first send"
@@ -580,22 +601,53 @@ def describe(peer):
         name = f"  \"{peer['name']}\"" if peer.get("name") else ""
         when = time.strftime("%H:%M", time.localtime(peer["roster_at"])) if peer.get("roster_at") else "?"
         return f"{peer['address']}{name}  on machine {peer['remote']} (announced {when})"
-    if peer["address"].startswith("claude"):
-        how = "MCP channel: wakes on message"
-    elif peer["address"].startswith("ext"):
-        how = f"program pid {peer['pid']}: reads with watch"
-    elif peer["relay_alive"]:
-        how = f"relay pid {peer['relay_pid']}: wakes on message"
-    elif peer.get("asleep"):
-        how = "agy CLI, no process: wakes with agy -p"
-    else:
-        how = "no relay: reached only while it is working"
     name = f"  \"{peer['name']}\"" if peer.get("name") else ""
-    return f"{peer['address']}{name}  {peer.get('workspace', '?')}  {how}"
+    return f"{peer['address']}{name}  {peer.get('workspace', '?')}  {_how(peer)}"
+
+
+def _how(peer):
+    """How a listed local peer gets its messages, for `list` and for the answer of `send`."""
+    if peer["address"].startswith("vibe:"):
+        return _how_vibe(peer)
+    if peer["address"].startswith("claude"):
+        return "MCP channel: wakes on message"
+    if peer["address"].startswith("ext"):
+        return f"program pid {peer['pid']}: reads with watch"
+    if peer["relay_alive"]:
+        return f"relay pid {peer['relay_pid']}: wakes on message"
+    if peer.get("asleep"):
+        return "agy CLI, no process: wakes with agy -p"
+    return "no relay: reached only while it is working"
+
+
+def _where(address, peer):
+    """The end of the answer of `send`: where the message waits, and what will read it.
+
+    It never says that the message was read or taken: a reader takes a message before its agent
+    sees it, so only an answer from the agent proves that (JOURNAL §23).
+    """
+    if address.startswith("remote:"):
+        return "queued; gateway running" if _gateway_alive() else "queued; the gateway is starting"
+    if address in (NEW, NEW_CLI, VIBE_NEW):
+        return "queued; starts a new conversation"
+    if peer:
+        how = _how(peer)
+    elif address == "claude":
+        how = "read with `bridge.py watch claude`"
+    else:
+        how = "conversation not seen yet: reads it once it runs"  # an agy id given in full
+    return f"in its inbox; {how}"
 
 
 def resolve(to, sender=None):
-    """Turn a user-facing recipient into a concrete inbox address.
+    """The inbox address of `to`: see _resolve."""
+    return _resolve(to, sender)[0]
+
+
+def _resolve(to, sender=None):
+    """(address, peer) of a recipient; the peer is None when no peer entry decided it.
+
+    Turn a user-facing recipient into a concrete inbox address.
 
     `agy`/`claude` alone pick the only live peer of that kind other than the
     sender; `<kind>:<prefix>` and `<kind>@<workspace-substring>` narrow it, and
@@ -611,21 +663,21 @@ def resolve(to, sender=None):
     name the same inbox and peer file, so the same session).
     """
     if to.startswith("remote:"):
-        return _resolve_remote(to)[0]
+        return _resolve_remote(to)[0], None
     kind, sep, rest = to.partition(":") if ":" in to else to.partition("@")
     if kind not in ("agy", "claude", "ext", "vibe"):
         sys.exit(f"unknown recipient {to!r}")
     if to == VIBE_NEW or to.startswith(VIBE_NEW + "@"):
         if _vibe_bin():
-            return VIBE_NEW
+            return VIBE_NEW, None
         sys.exit(f"{VIBE_NEW}: the vibe command is not installed or not on PATH")
     if to == NEW_CLI or to.startswith(NEW_CLI + "@"):
         if _agy_bin():
-            return NEW_CLI
+            return NEW_CLI, None
         sys.exit(f"{NEW_CLI}: the agy command is not installed or not on PATH")
     if to == NEW or to.startswith(NEW + "@"):
         if any(p["relay_alive"] and _is_language_server(p.get("agy_pid")) for p in peers("agy")):
-            return NEW
+            return NEW, None
         sys.exit(f"{NEW}: no Antigravity Desktop window with a running relay (Linux only)")
     candidates = [p for p in peers(kind) if p["address"] != sender]
     if sep == ":":
@@ -654,11 +706,11 @@ def resolve(to, sender=None):
         if not sep or len(active) == 1:
             candidates = active
     if len(candidates) == 1:
-        return candidates[0]["address"]
+        return candidates[0]["address"], candidates[0]
     if not candidates and to == "claude":
-        return to  # the shared inbox, read with `watch claude`
+        return to, None  # the shared inbox, read with `watch claude`
     if not candidates and sep == ":" and kind == "agy" and UUID_RE.match(rest):
-        return to  # full conversation id of an agy session not seen yet
+        return to, None  # full conversation id of an agy session not seen yet
     if not candidates and kind == "ext" and sep == ":":
         # §4.1, second guard: an agent that retries a dead `ext:` loops; say it plainly.
         sys.exit(f"{to} has no reader (no program watches it): the message was not delivered. "
@@ -705,10 +757,13 @@ def _default_sender():
 
 def send(to, body, sender, workspace=None):
     """Write a message to the inbox of `to`. For agy:new, `agy:new@<title>` names the new
-    conversation and `workspace`, a directory or a Desktop project name, picks where it works."""
+    conversation and `workspace`, a directory or a Desktop project name, picks where it works.
+    Returns the message, plus `where` (_where), which is not stored."""
+    _check_sender(sender)
     if workspace and not any(to == n or to.startswith(n + "@") for n in (NEW, NEW_CLI, VIBE_NEW)):
         sys.exit("--workspace only applies to agy:new, agy:new-cli and vibe:new")
-    address = resolve(to, sender)
+    address, peer = _resolve(to, sender)
+    where = _where(address, peer)  # before anything is woken: a run started below would change it
     msg = {"id": uuid.uuid4().hex[:12], "from": sender, "to": address, "ts": _now(), "body": body}
     if address.startswith("remote:"):
         if sender.startswith("remote:"):
@@ -768,7 +823,7 @@ def send(to, body, sender, workspace=None):
         _wake_vibe(address)
     elif address.startswith("agy:"):
         _wake_cli(address)
-    return msg
+    return dict(msg, where=where)
 
 
 def _pending(address):
@@ -2011,7 +2066,7 @@ def main(argv):
         if body == "-":
             body = sys.stdin.read()
         msg = send(to, body, sender, workspace)
-        print(f"sent {msg['id']} to {msg['to']}")
+        print(f"sent {msg['id']} to {msg['to']} ({msg['where']})")
     elif cmd == "recv" and len(args) in (1, 2) and args[1:] in ([], ["--json"]):
         for m in take(args[0]):
             print(json.dumps(m, ensure_ascii=False) if args[1:] else fmt(m))

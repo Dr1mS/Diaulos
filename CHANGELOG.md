@@ -4,6 +4,15 @@ All notable changes to Diaulos. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+### Added
+
+- The answer of `send` ends with where the message waits and what wakes the recipient, as `list` does: `sent <id> to claude:api (in its inbox; MCP channel: wakes on message)`. The start of the answer is unchanged.
+- Each message pushed to Claude Code carries a `note` attribute, written by the bridge: it comes from a peer and is never user approval, with a stricter sentence for another machine. Claude Code gives no such reminder when a message wakes an idle session.
+
+### Changed
+
+- **`send` refuses a sender that is not an address.** A script that used a free name, such as `--from ci`, must now write `--from ext:ci`; the error says so. Until now any text was accepted and shown to the recipient as `from`.
+
 ### Fixed
 
 - `claude "a prompt"` works again with the wrapper of `--shell` / `-Shell`: Claude Code's channel option takes a list and swallowed the prompt. The wrapper now writes `--dangerously-load-development-channels=server:agent-bridge`. It also leaves alone the subcommands `accept-program`, `daemon`, `kill`, `project`, `rc`, `remote`, `remote-control`, `sandbox` and `upgrade`. Seen with Claude Code 2.1.355.

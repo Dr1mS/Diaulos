@@ -49,6 +49,7 @@ All state lives in `~/.agent-bridge/` (`AGENT_BRIDGE_HOME`): `inbox/`, `archive/
 - The MCP server is installed for every Claude session, but it reads its inbox only when its parent `claude` was started with the channel. Otherwise a session without the channel would take messages that Claude Code would then drop silently.
 - A session's address is `claude:<session name>`, read from `~/.claude/sessions/<pid>.json`. It follows `/rename`: the old names become aliases and their waiting messages move to the new inbox. Case does not matter in a full address, unless its exact spelling belongs to another session (never on Windows, where both spellings are the same files).
 - The server refreshes its peer entry every 60 s. An entry silent for 3 minutes is dropped, whatever its pid says: Windows gives the pids of closed sessions to other programs.
+- Each message carries four attributes: `from`, `msg_id`, `sent_at` and `note`, a fixed sentence of the bridge saying that it comes from a peer and is never user approval (a stricter one for `remote:`). Claude Code adds its own reminder to a message that arrives during a turn, but not to one that wakes an idle session. It also escapes `</channel>` in the body and quotes in the attributes (seen in the transcript with 2.1.355), so the server does not.
 - Without the channel, a `Monitor` on `python3 -u ~/.agent-bridge/bridge.py watch claude` works as a fallback. It reads the shared `claude` inbox and expires after 30 min.
 
 ## Mistral Vibe side
@@ -73,7 +74,8 @@ Diaulos needs Mistral Vibe 3 (tested with 3.1.2). vibe 3 is a Rust TUI, `vibe-rs
 - **Addresses.** A message to an unknown `claude:<name>` is refused with the list of live peers, so nothing is lost silently. An agent cannot message itself. Concrete addresses are strictly validated: path separators are forbidden, and an address cannot end in `.` or `..`.
 - **Claims.** Each message is written to a temporary JSON file and renamed atomically. A reader claims messages by moving them into `archive/` before reading, so two readers never get the same message. On Windows, a reader first creates a `.claim` marker with `O_EXCL`, because the rename alone was seen to let two readers through.
 - **Failures.** If delivery fails (language server unreachable, HTTP error), messages return to the inbox and the relay retries every 10 s; a message refused for good is kept as `.failed`, so one bad message never blocks the others. If the language server accepts a message but its answer is lost (timeout), the message is sent again, so a duplicate is possible. A reader killed between the claim and the delivery loses the message. Messages that arrive while a batch waits are delivered together in that batch.
-- **Replies.** Every message carries the sender's `from` address. In agy it is filled in from `ANTIGRAVITY_CONVERSATION_ID`.
+- **Replies.** Every message carries the sender's `from` address. In agy it is filled in from `ANTIGRAVITY_CONVERSATION_ID`. `send` refuses a sender that is not an address (`_check_sender`); it checks the form, not who sends.
+- **The answer of `send`.** After the address, it says where the message waits and what reads it, from the peer entry that resolved the address (`_where`). It never says that the message was taken: a reader takes a message before its agent sees it.
 - **History.** `log.jsonl` records everything sent and rotates to `log.jsonl.1` beyond 10 MB. Archived messages older than 30 days are purged.
 
 ## Other machines
