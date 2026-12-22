@@ -21,7 +21,7 @@ Diaulos occupe une place que ces familles laissent vide :
 - Une session agy (Gemini) a fait une première recherche sur le web, puis vérifié chaque projet cité.
 - Les dépôts, les étoiles et les dates ont été recoupés avec l'API GitHub.
 - Les descriptions viennent de la page de chaque projet. Nous n'avons pas installé ni testé ces outils, sauf mention contraire.
-- Ce que nous disons des *agent teams* de Claude Code repose sur l'usage de l'auteur de Diaulos, pas sur une mesure publiée (voir plus bas).
+- Ce que nous disons des *agent teams* de Claude Code repose sur l'usage de l'auteur de Diaulos et sur de premiers essais limités (voir plus bas).
 
 ## Les outils proches
 
@@ -78,18 +78,47 @@ Diaulos ne protège pas une machine contre ses propres processus. Les expéditeu
 
 Les *agent teams* de Claude Code sont agréables à utiliser : un chef d'équipe répartit les tâches, les coéquipiers se parlent, et tout reste dans Claude Code.
 
-En usage réel, l'auteur de Diaulos a constaté que les coéquipiers d'une *agent team* se réveillent entre eux **2 à 3 fois plus souvent que nécessaire**. Pour un travail comparable, la consommation de tokens est **environ deux fois celle de Diaulos**. C'est une observation d'usage, pas encore une mesure publiée.
+En usage réel, l'auteur de Diaulos a constaté que les coéquipiers d'une *agent team* se réveillent entre eux **2 à 3 fois plus souvent que nécessaire**. Il a aussi eu l'impression que la consommation de tokens était environ deux fois celle de Diaulos. Les premiers essais ci-dessous ne confirment pas l'écart sur les tokens, et l'écart sur les réveils dépend du modèle.
 
 Cette différence s'explique par la façon dont Diaulos réveille un agent. Chaque réveil fait relire à l'agent son contexte : c'est ce qui coûte des tokens.
 - **Claude Code.** Une session dort jusqu'à l'arrivée d'un message sur son canal : pas d'interrogation périodique, pas de réveil programmé, pas de rechargement de cache.
 - **agy.** Le relais ne lance un tour que lorsqu'un message attend. Les messages qui arrivent pendant ce temps sont livrés ensemble, en un seul tour.
 - **Côté agent.** Un agent qui n'a rien à dire n'écrit pas, et rien ne le réveille par principe.
 
-Pour transformer cette observation en chiffre, nous proposons un protocole de mesure reproductible :
+Pour transformer cette observation en chiffres, nous proposons un protocole de mesure reproductible :
 1. **Tâche identique.** Une même tâche découpée en trois rôles (par exemple : planificateur, développeur, relecteur), sur le même dépôt et le même commit.
 2. **Deux configurations.** Une *agent team* de Claude Code d'un côté, trois sessions Claude Code reliées par Diaulos de l'autre. Même modèle et mêmes consignes.
 3. **Mesures.** Nombre de tours par agent, tours sans action utile (réveil suivi d'aucun outil ni message), tokens d'entrée et de sortie (`/cost` ou les journaux de session), durée totale, résultat (tests qui passent).
 4. **Répétitions.** Au moins cinq essais par configuration, en notant la médiane et l'écart.
+
+### Premiers essais, 22 décembre 2026
+
+La tâche : écrire et relire un petit module Python (la prochaine date d'une expression cron), avec un planificateur, un développeur et un relecteur. Mêmes consignes, même modèle pour les trois agents, effort medium, Claude Code 2.1.355 sous Windows. Un test que les agents ne voyaient pas a réussi à chaque fois. `SendMessage`, la messagerie entre sessions intégrée à Claude Code, sert de troisième configuration.
+
+Avec Sonnet 5.6 :
+
+| | *Agent team*, essai 1 | *Agent team*, essai 2 | Diaulos | `SendMessage` |
+|---|---|---|---|---|
+| Réveils par un message | 11 | 7 | 4 | 4 |
+| dont sans aucun outil | 6 | 3 | 0 | 0 |
+| Tokens lus (milliers) | 1 216 | 1 039 | 813 | 789 |
+| Tokens écrits (milliers) | 15,7 | 13,6 | 11,7 | 11,6 |
+| Coût au tarif API | 0,62 $ | 0,44 $ | 0,48 $ | 0,49 $ |
+
+Avec Haiku 5.5 :
+
+| | *Agent team* | Diaulos | `SendMessage` |
+|---|---|---|---|
+| Réveils par un message | 18 | 16 | 8 |
+| dont sans aucun outil | 5 | 5 | 0 |
+| Tokens lus (milliers) | 2 549 | 2 611 | 1 781 |
+| Tokens écrits (milliers) | 40,7 | 48,1 | 32,9 |
+| Coût au tarif API | 0,07 $ | 0,07 $ | 0,06 $ |
+
+- **Les réveils** : avec Sonnet, l'*agent team* en a eu 7 et 11, contre 4. Une partie vient des avis automatiques envoyés au chef quand un coéquipier s'arrête. Avec Haiku, l'écart disparaît presque : les agents reliés par Diaulos se sont envoyé 20 messages, souvent en copie ou pour remercier. Le nombre de réveils dépend donc surtout de ce que les agents décident d'écrire.
+- **Les tokens** : Diaulos en a lu 22 à 33 % de moins avec Sonnet, et autant avec Haiku. Jamais la moitié. Le coût est du même ordre partout, car trois sessions séparées coûtent plus cher à démarrer.
+- **Diaulos et `SendMessage`** font jeu égal avec Sonnet, et `SendMessage` fait mieux avec Haiku. Un seul essai ne dit pas si c'est le hasard.
+- **Limites** : un ou deux essais par configuration au lieu de cinq, et une tâche courte où la relecture n'a trouvé aucun défaut important. Dans l'essai 1 de l'*agent team*, les permissions étaient données à la main. Avec des conversations plus longues, chaque réveil inutile coûte plus cher : cela reste à mesurer.
 
 Les deux approches ne s'excluent pas. Les *agent teams* restent le plus simple pour une équipe 100 % Claude sur une machine. Diaulos devient utile dès qu'il faut mêler Claude et Gemini, réveiller des sessions qui existent déjà, garder la main sur qui réveille qui, ou passer d'une machine à l'autre.
 
@@ -105,7 +134,7 @@ Ses limites, en face :
 - Il repose sur des méthodes non documentées du language server d'agy et sur les *channels* de Claude Code, encore en aperçu de recherche.
 - Deux familles d'agents seulement (Claude Code et agy).
 - Pas de verrous de fichiers ni de tableau de tâches partagé.
-- Pas de mesure publiée de sa consommation de tokens.
+- Sa consommation de tokens n'a été mesurée que sur une tâche courte, un ou deux essais par configuration.
 
 ## Idées à reprendre
 
@@ -113,7 +142,7 @@ Ses limites, en face :
 2. **Un worktree par nouvelle session** (orchestrator, agent-deck). Une option `--worktree` pour `agy:new-cli` créerait un worktree Git et une branche, pour isoler chaque travailleur.
 3. **Un tableau de tâches partagé** (agent teams) : tâches en attente, prises, terminées, pour éviter le travail en double.
 4. **Une fiche de compétences par session** (`AgentCard` d'A2A). `list` montrerait ce que sait faire chaque session avant qu'on lui confie une tâche.
-5. **Mesurer.** Le protocole ci-dessus, publié avec ses résultats, rendrait l'argument du coût vérifiable.
+5. **Mesurer sur une tâche longue.** La tâche des premiers essais est trop courte pour conclure sur les tokens : il en faut cinq par configuration, avec des conversations qui grossissent.
 
 ## Sources
 
