@@ -10,17 +10,20 @@
 # Re-run it to update. Each config file it edits is backed up first as <file>.bak-agent-bridge.
 # Options:
 #   --shell       a plain `claude` starts with the MCP channel (~/.bashrc)
+#   --plugin      for the Claude Code plugin (skills/setup), which brings its own MCP server
 #   --auto-relay  experimental: agy hooks start the relay of Antigravity Desktop/IDE
 #                 themselves. Re-run without it to turn it off.
 set -euo pipefail
 
 SHELL_WRAPPER=0
 AUTO_RELAY=0
+PLUGIN=0
 for arg in "$@"; do
   case "$arg" in
     --shell) SHELL_WRAPPER=1 ;;
     --auto-relay) AUTO_RELAY=1 ;;
-    *) echo "unknown option: $arg (expected --shell, --auto-relay)" >&2; exit 2 ;;
+    --plugin) PLUGIN=1 ;;
+    *) echo "unknown option: $arg (expected --shell, --auto-relay, --plugin)" >&2; exit 2 ;;
   esac
 done
 
@@ -65,8 +68,12 @@ fi
 # 2.1.224, Windows 2.1.234), or through the channel when claude was started with it.
 if command -v claude >/dev/null; then
   claude mcp remove -s user agent-bridge >/dev/null 2>&1 || true
-  claude mcp add -s user agent-bridge -- python3 "$BRIDGE_HOME/mcp_channel.py" >/dev/null
-  echo "claude mcp  -> agent-bridge (user scope)"
+  if [ "$PLUGIN" = 1 ]; then
+    echo "claude mcp  -> left to the diaulos plugin"
+  else
+    claude mcp add -s user agent-bridge -- python3 "$BRIDGE_HOME/mcp_channel.py" >/dev/null
+    echo "claude mcp  -> agent-bridge (user scope)"
+  fi
 else
   echo "claude CLI not found: skipped MCP server registration"
 fi
@@ -124,7 +131,9 @@ allow = settings.setdefault("permissions", {}).setdefault("allow", [])
 rules = ["Bash(python3 ~/.agent-bridge/bridge.py *)",
          "Bash(python3 -u ~/.agent-bridge/bridge.py watch *)",
          "mcp__agent-bridge__send",
-         "mcp__agent-bridge__list_agents"]
+         "mcp__agent-bridge__list_agents",
+         "mcp__plugin_diaulos_agent-bridge__send",
+         "mcp__plugin_diaulos_agent-bridge__list_agents"]
 if target_script != default_script:
     rules.extend([f"Bash(python3 {target_script} *)",
                   f"Bash(python3 -u {target_script} watch *)"])

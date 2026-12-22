@@ -4,9 +4,19 @@ All notable changes to Diaulos. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-22
+
 ### Added
 
+- **A Claude Code plugin.** `/plugin install diaulos --marketplace Dr1mS/Diaulos` replaces `git clone` and the installer for Claude Code, and `/diaulos:setup` connects Codex, agy and Mistral Vibe. The plugin finds Python by itself, and stays silent when the installer's setup is already there.
+
 - **OpenAI Codex.** Codex conversations join as a fourth kind of agent, `codex:<id>` (the last 12 hex digits of the thread id) or `codex:<name>`. A message goes through Codex's own `codex queue` (0.149.0 or later): it wakes an idle window, starts the next turn of a busy one, and a closed conversation runs one turn in the background. Codex answers with the tools `send` and `list_agents` of an MCP server `diaulos`, which the installer declares in one marked block of `~/.codex/config.toml`, after a backup. Tried for real on Windows with Codex CLI 0.179.0 and Claude Code 2.1.355. Not tried: a real Codex on Linux or macOS, and the desktop app. Journal §25.
+- READMEs: a real screen recording of Claude Code and Codex, in one take, instead of the animated illustration.
+
+### Fixed
+
+- A message that starts the very first turn of a Claude Code session is now answered. Claude Code had not yet told Claude which tools it could load, and Claude said that it had no `send` tool. The message now gives the exact name of the tool.
+- `uninstall.ps1` no longer stops halfway when Windows gives no path for the PowerShell profile.
 
 ## [0.5.0] - 2026-12-22
 

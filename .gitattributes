@@ -2,3 +2,5 @@
 *.sh text eol=lf
 # cmd.exe needs CRLF to run batch labels reliably.
 *.cmd text eol=crlf
+# The plugin launcher has no extension: a shell script all the same.
+bridge/claude-mcp text eol=lf

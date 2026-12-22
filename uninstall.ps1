@@ -61,7 +61,7 @@ if os.path.exists(settings_path):
             keep = [r for r in allow if not (isinstance(r, str) and (
                 ".agent-bridge" in r or
                 (bridge_home and bridge_home in r) or
-                r.startswith("mcp__agent-bridge__")
+                r.startswith(("mcp__agent-bridge__", "mcp__plugin_diaulos_agent-bridge__"))
             ))]
             if keep != allow:
                 settings["permissions"]["allow"] = keep
@@ -79,7 +79,7 @@ if (Get-Command claude -ErrorAction SilentlyContinue) {
 
 $Mark = '# agent-bridge: claude starts with the MCP channel'
 $ProfilePath = $PROFILE.CurrentUserAllHosts
-if ((Test-Path $ProfilePath) -and (Select-String -Path $ProfilePath -SimpleMatch $Mark -Quiet)) {
+if ($ProfilePath -and (Test-Path $ProfilePath) -and (Select-String -Path $ProfilePath -SimpleMatch $Mark -Quiet)) {
     $lines = Get-Content $ProfilePath
     $out = New-Object System.Collections.Generic.List[string]
     $skip = 0

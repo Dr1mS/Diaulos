@@ -56,7 +56,7 @@ if os.path.exists(settings_path):
             keep = [r for r in allow if not (isinstance(r, str) and (
                 ".agent-bridge" in r or
                 (bridge_home and bridge_home in r) or
-                r.startswith("mcp__agent-bridge__")
+                r.startswith(("mcp__agent-bridge__", "mcp__plugin_diaulos_agent-bridge__"))
             ))]
             if keep != allow:
                 settings["permissions"]["allow"] = keep

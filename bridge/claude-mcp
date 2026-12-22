@@ -1,0 +1,9 @@
+#!/bin/sh
+# Starts the plugin's MCP server with the first Python 3.8+ found. On Windows, claude-mcp.cmd runs instead.
+for python in python3 python; do
+  if "$python" -c 'import sys; sys.exit(sys.version_info < (3, 8))' </dev/null >/dev/null 2>&1; then
+    exec "$python" "$(dirname "$0")/mcp_channel.py"
+  fi
+done
+echo "Diaulos needs Python 3.8 or later (python3 or python on PATH)" >&2
+exit 1

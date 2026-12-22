@@ -8,8 +8,9 @@
 #                                        one marked block in ~/.vibe/config.toml; vibe-diaulos.cmd
 #   ~/.codex/config.toml                 one marked block, if OpenAI Codex is installed ($env:CODEX_HOME)
 # Re-run it to update. Each config file it edits is backed up first as <file>.bak-agent-bridge.
-#   powershell -ExecutionPolicy Bypass -File .\install.ps1 [-Shell]
-param([switch]$Shell)
+#   powershell -ExecutionPolicy Bypass -File .\install.ps1 [-Shell] [-Plugin]
+# -Plugin: for the Claude Code plugin (skills/setup), which brings its own MCP server.
+param([switch]$Shell, [switch]$Plugin)
 $ErrorActionPreference = 'Stop'
 
 $Repo = $PSScriptRoot
@@ -59,11 +60,14 @@ if (-not $hasCrypto) { Write-Host 'remote      -> optional: python -m pip instal
 if (Get-Command claude -ErrorAction SilentlyContinue) {
     $ErrorActionPreference = 'Continue'
     claude mcp remove -s user agent-bridge 2>$null | Out-Null
-    claude mcp add -s user agent-bridge -- $Python (Join-Path $BridgeHome 'mcp_channel.py') | Out-Null
-    $ok = $LASTEXITCODE -eq 0
+    $ok = $true
+    if (-not $Plugin) {
+        claude mcp add -s user agent-bridge -- $Python (Join-Path $BridgeHome 'mcp_channel.py') | Out-Null
+        $ok = $LASTEXITCODE -eq 0
+    }
     $ErrorActionPreference = 'Stop'
     if (-not $ok) { throw 'claude mcp add failed' }
-    Write-Host 'claude mcp  -> agent-bridge (user scope)'
+    Write-Host $(if ($Plugin) { 'claude mcp  -> left to the diaulos plugin' } else { 'claude mcp  -> agent-bridge (user scope)' })
 } else {
     Write-Host 'claude CLI not found: skipped MCP server registration'
 }
@@ -132,7 +136,9 @@ allow = settings.setdefault("permissions", {}).setdefault("allow", [])
 rules = ["Bash(python3 ~/.agent-bridge/bridge.py *)",
          "Bash(python3 -u ~/.agent-bridge/bridge.py watch *)",
          "mcp__agent-bridge__send",
-         "mcp__agent-bridge__list_agents"]
+         "mcp__agent-bridge__list_agents",
+         "mcp__plugin_diaulos_agent-bridge__send",
+         "mcp__plugin_diaulos_agent-bridge__list_agents"]
 for r in rules:
     if r not in allow:
         allow.append(r)

@@ -14,6 +14,7 @@ Environment:
                         ~/.claude/sessions/<claude pid>.json)
   AGENT_BRIDGE_HOME     bridge data directory (default ~/.agent-bridge)
   AGENT_BRIDGE_INBOX=0  never use the session's own inbox socket
+  AGENT_BRIDGE_PLUGIN   set by the Claude Code plugin (.claude-plugin/plugin.json)
   AGENT_BRIDGE_FORCE_CHANNEL  1 or 0: whether the session has the channel, whatever
                         the parent command line says (testing only)
 
@@ -52,8 +53,25 @@ BEAT_SECONDS = 60
 INBOX_SOCKET = os.environ.get("CLAUDE_CODE_MESSAGING_SOCKET")
 INBOX_TOKEN = os.environ.get("CLAUDE_CODE_MESSAGING_TOKEN")
 SEEN_SECONDS = 10  # an accepted message is in the transcript after 0.2 s, idle or busy
-ANSWER_WITH = f"the send tool of {SERVER_NAME}"
+# The exact name: when a message starts the first turn of a session, Claude Code has not told Claude yet
+# which tools it can load (seen with 2.1.355), and Claude answered that it had no such tool.
+ANSWER_WITH = (f"mcp__{'plugin_diaulos_' if os.environ.get('AGENT_BRIDGE_PLUGIN') else ''}{SERVER_NAME}__send "
+               "(not in your tools? load it with ToolSearch)")
 MAX_FRAME = 1_000_000  # Claude Code drops a longer line
+
+
+def _doubled():
+    """The plugin's server in a session where the installer's server runs too: that one serves the session."""
+    if not os.environ.get("AGENT_BRIDGE_PLUGIN"):
+        return False
+    config = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~"), ".claude.json")
+    with contextlib.suppress(OSError, ValueError, AttributeError):
+        with open(config, encoding="utf-8") as f:
+            return "mcp_channel.py" in json.dumps((json.load(f).get("mcpServers") or {}).get(SERVER_NAME))
+    return False
+
+
+DOUBLED = _doubled()
 
 
 def _session_info():
@@ -314,15 +332,16 @@ def handle(msg):
         result(req_id, {
             "protocolVersion": min(requested, MAX_PROTOCOL),  # ISO dates sort as strings
             "capabilities": {"experimental": {"claude/channel": {}}, "tools": {}},
-            "serverInfo": {"name": SERVER_NAME, "version": "0.5.0"},
-            "instructions": INSTRUCTIONS,
+            "serverInfo": {"name": SERVER_NAME, "version": "0.6.0"},
+            "instructions": "Diaulos is installed twice: its other MCP server, agent-bridge, serves this session." if DOUBLED
+                            else INSTRUCTIONS,
         })
     elif method == "notifications/initialized":
         _ready.set()
     elif method == "ping":
         result(req_id, {})
     elif method == "tools/list":
-        result(req_id, {"tools": TOOLS})
+        result(req_id, {"tools": [] if DOUBLED else TOOLS})
     elif method == "tools/call":
         params = msg.get("params", {})
         result(req_id, call_tool(params.get("name"), params.get("arguments") or {}))
@@ -566,7 +585,8 @@ def watch_inbox():
 
 def main():
     bridge.utf8_stdio()
-    threading.Thread(target=watch_inbox, daemon=True).start()
+    if not DOUBLED:
+        threading.Thread(target=watch_inbox, daemon=True).start()
     for line in sys.stdin:
         line = line.strip()
         if not line:

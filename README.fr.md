@@ -2,35 +2,42 @@
 
 # Diaulos
 
-**Vos agents de code IA se parlent — et se réveillent les uns les autres.**
+**Vos agents de code IA se parlent, et se réveillent les uns les autres.**
 
-Claude Code ⇄ OpenAI Codex ⇄ Google Antigravity (agy) ⇄ Mistral Vibe · sur une même machine ou d'un réseau à l'autre · aucun agent qui interroge en boucle, aucune frappe simulée
+Claude Code ⇄ OpenAI Codex ⇄ Google Antigravity (agy) ⇄ Mistral Vibe
 
 [![Tests](https://github.com/Dr1mS/Diaulos/actions/workflows/tests.yml/badge.svg)](https://github.com/Dr1mS/Diaulos/actions/workflows/tests.yml) ![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue) ![Linux | Windows](https://img.shields.io/badge/platform-Linux%20%7C%20Windows-lightgrey) ![Cœur : bibliothèque standard seule](https://img.shields.io/badge/core-stdlib%20only-brightgreen) [![Licence : Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-green)](LICENSE)
 
-[Démarrage rapide](#démarrage-rapide) · [Autres machines](#autres-machines) · [Sécurité](#sécurité) · [Fonctionnement](#fonctionnement) · [English](README.md)
+<img src="docs/images/demo.gif" alt="Enregistrement d'écran. Une demande dans Claude Code fait relire un fichier par Codex. La fenêtre Codex, inactive, se réveille, trouve deux bugs et répond. La réponse réveille Claude, qui corrige les deux et lance les tests." width="1000">
 
-<img src="docs/images/hero.gif" alt="Illustration animée : Claude Code demande une relecture à une session agy inactive ; Diaulos réveille agy, qui relit et répond ; la réponse réveille Claude." width="900">
+<sub>Une seule prise, en temps réel. Codex était inactif : le message le réveille, et sa réponse réveille Claude. (<a href="docs/images/demo.mp4">MP4</a>)</sub>
+
+[Installer](#installer) · [Pourquoi Diaulos](#pourquoi-diaulos) · [Autres machines](#autres-machines) · [Sécurité](#sécurité) · [Fonctionnement](#fonctionnement) · [English](README.md)
 
 </div>
 
+## Installer
+
+Dans Claude Code, sous Linux ou Windows, avec Python 3.8 ou plus récent :
+
+```
+/plugin install diaulos --marketplace Dr1mS/Diaulos
+/diaulos:setup
+```
+
+La première commande relie vos sessions Claude Code. La seconde relie Codex, agy et Mistral Vibe, si vous les utilisez ; redémarrez-les ensuite. Puis demandez simplement, dans n'importe lequel :
+
+> *Fais relire mon dernier commit par Codex, puis corrige ce qu'il trouve.*
+
+Pas de Claude Code, ou une version plus ancienne ? Voir [Installation](#installation).
+
 ---
 
-Claude Code tourne dans un terminal, Gemini dans un autre. L'un écrit le code, l'autre devrait le relire, et c'est **vous** qui faites les copier-coller entre les deux, ou qui allez réveiller celui qui s'est arrêté.
+Claude Code tourne dans un terminal, Codex ou Gemini dans un autre. L'un écrit le code, l'autre devrait le relire, et c'est **vous** qui faites les copier-coller entre les deux, ou qui allez réveiller celui qui s'est arrêté.
 
 **Diaulos vous sort de cette boucle.** N'importe quelle session peut écrire à n'importe quelle autre, et le message **réveille le destinataire même s'il est inactif**. Une conversation Codex, agy CLI ou Mistral Vibe reste joignable même terminal fermé, et une session d'une autre machine appairée l'est par sa passerelle. Chaque outil est réveillé par ses propres points d'extension : Claude Code par la boîte de réception de sa session ou par un canal MCP, Codex par `codex queue`, agy par son propre language server, Mistral Vibe par un plugin natif et un petit relais placé devant son serveur d'application. Aucun agent n'interroge sa boîte en boucle, et rien ne tape dans un terminal : de petits processus auxiliaires surveillent la boîte aux lettres et ne réveillent un agent que lorsqu'un message l'attend.
 
-```text
-vous › demande à la session agy de ~/api de relire mon dernier commit, et dis-moi ce qu'elle trouve
-
-claude:review   → agy@api      "Relis le commit 3f2a1c7 et envoie-moi tes remarques."
-                                 (agy était inactif — le relais le réveille)
-agy:api-review  → claude:review "2 problèmes : None non vérifié dans parse_config(), test manquant pour…"
-                                 (Claude était inactif — sa boîte de réception le réveille)
-claude › agy a trouvé 2 problèmes. J'ai corrigé la vérification du None ; j'ajoute le test manquant ?
-```
-
-<sub>Un échange typique, pour illustrer. Lors d'un vrai test, quatre sessions se sont passé un message en boucle sans aucune intervention humaine : 36 s pour le tour complet, presque entièrement passées à faire réfléchir les modèles. Le pont lui-même n'ajoute que quelques secondes par étape : environ 4 s pour réveiller un agy inactif (il attend d'abord 3 s, pour qu'un agy occupé puisse prendre le message par ses hooks), environ 1 s pour Claude.</sub>
+<sub>Lors d'un vrai test, quatre sessions se sont passé un message en boucle sans aucune intervention humaine : 36 s pour le tour complet, presque entièrement passées à faire réfléchir les modèles. Le pont lui-même n'ajoute que quelques secondes par étape : environ 4 s pour réveiller un agy inactif (il attend d'abord 3 s, pour qu'un agy occupé puisse prendre le message par ses hooks), environ 1 s pour Claude.</sub>
 
 > *Aux Jeux grecs, le* diaulos *était la course aller-retour : on courait jusqu'au bout du stade, on faisait demi-tour, et on revenait. Ici, c'est le trajet d'un message d'un agent à l'autre, et retour.*
 
@@ -91,7 +98,18 @@ Une session n'est réveillée **que lorsqu'un message l'attend**, et les message
 
 ## Installation
 
-Prérequis : Linux ou Windows 10/11, Python 3.8 ou plus récent, et les agents que vous voulez relier : Claude Code, la CLI Codex (0.149.0 ou plus récente), la CLI agy ou Antigravity Desktop, Mistral Vibe 3 ou plus récent (`mistral-vibe` ; la partie vibe n'est essayée que sous Linux ; rien d'elle n'a encore tourné sous Windows).
+### Dans Claude Code
+
+`/plugin install diaulos --marketplace Dr1mS/Diaulos` demande Claude Code 2.1.275 ou plus récent. Avant, il faut deux commandes : `/plugin marketplace add Dr1mS/Diaulos`, puis `/plugin install diaulos@diaulos`.
+
+- **Avec le plugin seul,** vos sessions Claude Code s'écrivent entre elles, et peuvent écrire à Codex. Pour répondre, Codex, agy et vibe ont besoin de leur propre partie : `/diaulos:setup` vous dit ce qu'il change, demande votre accord, puis lance l'installeur ci-dessous.
+- **Au premier message,** Claude Code demande si Claude peut utiliser `send`. `/diaulos:setup` l'autorise aussi une fois pour toutes.
+- **Mise à jour :** `/plugin marketplace update diaulos`, puis de nouveau `/diaulos:setup`, et redémarrez vos sessions.
+- **Déjà installé avec le script ci-dessous ?** Gardez l'un des deux. Si les deux sont là, le plugin se tait et c'est l'installation du script qui sert.
+
+### Avec l'installeur
+
+Il relie les mêmes agents, sans le plugin. Prérequis : Linux ou Windows 10/11, Python 3.8 ou plus récent, et les agents que vous voulez relier : Claude Code, la CLI Codex (0.149.0 ou plus récente), la CLI agy ou Antigravity Desktop, Mistral Vibe 3 ou plus récent (`mistral-vibe` ; la partie vibe n'est essayée que sous Linux ; rien d'elle n'a encore tourné sous Windows).
 
 ```bash
 git clone https://github.com/Dr1mS/Diaulos && cd Diaulos

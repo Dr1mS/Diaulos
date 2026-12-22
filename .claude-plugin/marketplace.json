@@ -1,0 +1,13 @@
+{
+  "name": "diaulos",
+  "owner": {"name": "Dr1mS", "url": "https://github.com/Dr1mS"},
+  "description": "Diaulos: your AI coding agents talk to each other, and wake each other up.",
+  "plugins": [
+    {
+      "name": "diaulos",
+      "source": "./",
+      "description": "Let Claude Code message OpenAI Codex, Google Antigravity (agy), Mistral Vibe and your other Claude Code sessions, and be woken by their answers.",
+      "category": "productivity"
+    }
+  ]
+}

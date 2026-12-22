@@ -1,0 +1,16 @@
+{
+  "name": "diaulos",
+  "description": "Let Claude Code message OpenAI Codex, Google Antigravity (agy), Mistral Vibe and your other Claude Code sessions, and be woken by their answers.",
+  "version": "0.6.0",
+  "author": {"name": "Dr1mS", "url": "https://github.com/Dr1mS"},
+  "homepage": "https://github.com/Dr1mS/Diaulos",
+  "repository": "https://github.com/Dr1mS/Diaulos",
+  "license": "Apache-2.0",
+  "keywords": ["multi-agent", "agent-communication", "codex", "antigravity", "mistral-vibe", "mcp"],
+  "mcpServers": {
+    "agent-bridge": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/bridge/claude-mcp",
+      "env": {"AGENT_BRIDGE_PLUGIN": "1"}
+    }
+  }
+}

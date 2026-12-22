@@ -158,7 +158,7 @@ class InboxTest(BridgeTest):
         self.send(ME, "hello, é\nsecond line", "claude:peer")
         text = self.first_frame()
         self.assertRegex(text, r'^<agent-bridge from="claude:peer" msg_id="[0-9a-f]{12}" sent_at="[^"]+" note="[^"]*not your user[^"]*" '
-                               r'answer_with="the send tool of agent-bridge">\nhello, é\nsecond line\n</agent-bridge>$')
+                               r'answer_with="mcp__agent-bridge__send \(not in your tools\? load it with ToolSearch\)">\nhello, é\nsecond line\n</agent-bridge>$')
         self.assertTrue(self.logged("pushed"))
         self.assertTrue(out.empty(), "nothing goes through the channel")
         self.assertEqual(self.inbox(ME), [])
