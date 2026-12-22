@@ -55,8 +55,8 @@ else
   rm -f "$BRIDGE_HOME/state/agy.auto-relay"
 fi
 
-# MCP channel server for every Claude Code session. It only reads its inbox in
-# sessions started with: claude --dangerously-load-development-channels server:agent-bridge
+# MCP server for every Claude Code session. It wakes the session through its own inbox (Claude Code
+# 2.1.224, Windows 2.1.234), or through the channel when claude was started with it.
 if command -v claude >/dev/null; then
   claude mcp remove -s user agent-bridge >/dev/null 2>&1 || true
   claude mcp add -s user agent-bridge -- python3 "$BRIDGE_HOME/mcp_channel.py" >/dev/null
@@ -155,6 +155,6 @@ fi
 if [ "$SHELL_WRAPPER" = 1 ]; then
   echo "In a new terminal, plain \`claude\` now starts with the agent-bridge channel."
 else
-  echo "Start Claude Code with: claude --dangerously-load-development-channels server:agent-bridge"
-  echo "(or re-run with --shell so a plain \`claude\` does it)"
+  echo "Claude Code 2.1.224 or later: nothing to add, a plain \`claude\` receives messages."
+  echo "Older: claude --dangerously-load-development-channels=server:agent-bridge (or re-run with --shell)."
 fi

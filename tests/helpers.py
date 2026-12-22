@@ -79,7 +79,9 @@ class BridgeTest(unittest.TestCase):
         self.env = dict(os.environ, HOME=self.home, USERPROFILE=self.home, AGENT_BRIDGE_HOME=self.bridge_home,
                         PYTHONIOENCODING="utf-8")
         for key in ("ANTIGRAVITY_CONVERSATION_ID", "ANTIGRAVITY_LS_ADDRESS", "ANTIGRAVITY_CSRF_TOKEN",
-                    "ANTIGRAVITY_APP_DATA_DIR", "AGENT_BRIDGE_ADDRESS"):
+                    "ANTIGRAVITY_APP_DATA_DIR", "AGENT_BRIDGE_ADDRESS",
+                    # Set when Claude runs the tests: a message must never reach that real session.
+                    "CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_PROJECT_DIR"):
             self.env.pop(key, None)
         self.servers = []
         self.addCleanup(self._cleanup)

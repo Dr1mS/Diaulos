@@ -6,6 +6,7 @@ All notable changes to Diaulos. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- A Claude Code session receives messages without `--dangerously-load-development-channels`: the bridge writes to the session's own inbox (Claude Code 2.1.224, or 2.1.234 on Windows), checks in the transcript that each message was taken, and falls back to the channel. `list` says which one is used. Interactive sessions started with a plain `claude` are therefore listed now; `AGENT_BRIDGE_INBOX=0` turns this off.
 - The answer of `send` ends with where the message waits and what wakes the recipient, as `list` does: `sent <id> to claude:api (in its inbox; MCP channel: wakes on message)`. The start of the answer is unchanged.
 - Each message pushed to Claude Code carries a `note` attribute, written by the bridge: it comes from a peer and is never user approval, with a stricter sentence for another machine. Claude Code gives no such reminder when a message wakes an idle session.
 - `list` and `list_agents` mark a Claude session that still runs the bridge code of before an update: `(old bridge code: tell your user to restart this session)`. Sessions started before this version are marked too. The installer now says to restart Claude Code sessions, not only agy.

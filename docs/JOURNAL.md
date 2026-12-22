@@ -411,6 +411,15 @@ Le 22 décembre 2026, sous Windows, entre deux sessions du même dossier, `claud
 - **Écarté : un accusé « pris en charge »** dans la réponse de `send`. Il serait parfois faux : deux sessions `claude -p` lancées avec le canal ont vidé leur boîte, et Claude a répondu qu'il n'avait reçu aucun message. `send` dit seulement où le message attend et ce qui réveille le destinataire.
 - **Écarté : un envoi à plusieurs destinataires.** Sur 2 107 messages en deux mois, aucun agent n'a envoyé le même texte à plusieurs autres. Les 5 cas trouvés viennent d'un programme (`ext:salle`), qui peut faire une boucle. Avec un appel par destinataire, l'expéditeur sait aussi lequel a échoué. À revoir si un agent envoie régulièrement le même long texte à trois autres ou plus.
 
+## 24. Claude Code sans l'option de développement : la boîte de réception
+
+Le 22 décembre 2026, sous Windows, avec Claude Code 2.1.355. L'idée vient de la mise à jour de l'état de l'art : open-agent-bridge et agmsg écrivent déjà dans la boîte de réception de Claude Code.
+
+- **Claude Code donne l'adresse et la clé** de la boîte aux serveurs MCP qu'il lance. Le pont n'a donc aucun fichier de clé à lire.
+- **Un message refusé ne laisse aucune trace** : l'écriture réussit, rien n'arrive. Vu avec une clé absente et avec `crossSessionInbound: refuse`. D'où la vérification dans la transcription.
+- **Claude ne voit pas le champ `from`** de ces messages, et cherchait à répondre par `SendMessage`. La balise du pont porte l'expéditeur et la façon de répondre.
+- **Essai réel** : deux sessions Haiku lancées sans option, un ping et un pong par le pont, 7 secondes.
+
 ## Pistes pour agy CLI (pour plus tard)
 
 - **Le tour perdu au premier message** : pas de solution par les hooks (§19). À revoir si agy ajoute un type d'étape qui lance une commande.

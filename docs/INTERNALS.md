@@ -12,7 +12,7 @@ any agent ── send ──▶  ~/.agent-bridge/inbox/<address>/*.json
                          ├─▶ agy, working:      PreInvocation hook injects the message before the next model call
                          ├─▶ agy, idle:         relay calls the local language server, which starts a new turn
                          ├─▶ agy CLI, closed:   cli-run runs one turn with agy -p --conversation <id>
-                         ├─▶ Claude, idle:      MCP channel server pushes a <channel> event, which starts a new turn
+                         ├─▶ Claude, idle:      mcp_channel.py writes to the session's own inbox, or pushes a <channel> event: a new turn starts
                          ├─▶ vibe TUI:          the relay between vibe-rs and vibe-app-server enqueues it (session/turn/enqueue)
                          ├─▶ vibe, closed:      vibe-run runs one turn with vibe --prompt-file … --resume <session>
                          └─▶ remote:<machine>:  the gateway seals it and publishes it on the relay
@@ -41,17 +41,24 @@ All state lives in `~/.agent-bridge/` (`AGENT_BRIDGE_HOME`): `inbox/`, `archive/
 
 ## Claude Code side
 
-- `mcp_channel.py` is an MCP server that declares the `claude/channel` capability (research preview) and pushes each message as `notifications/claude/channel`. The session does no polling and has no periodic wake-up: it sleeps until a message arrives (the server checks the inbox folder every second). It also provides the `send` and `list_agents` tools.
-- The channel must be enabled at launch: `claude --dangerously-load-development-channels=server:agent-bridge`. The option takes a list: written with a space instead of `=`, it also swallows a prompt or a subcommand that follows it. The `--shell` / `-Shell` option of the installer does it for a plain `claude`:
+- `mcp_channel.py` is an MCP server that hands each message to Claude by one of two routes, tried in this order:
+  1. **The session's own inbox**, a Unix socket or a Windows named pipe (Claude Code 2.1.224, or 2.1.234 on Windows). Claude Code gives its address and its key to the MCP servers it starts, in `CLAUDE_CODE_MESSAGING_SOCKET` and `CLAUDE_CODE_MESSAGING_TOKEN`. No launch option is needed.
+  2. **The channel** (`claude/channel` capability, research preview): `notifications/claude/channel`, in a session started with it.
+- **The inbox says nothing of a message it drops**, for example one refused by `crossSessionInbound`. The server therefore looks for the message id in the session's transcript, where an accepted message is noted in about 0.2 s, idle or busy. Not there after 10 s: the inbox is no longer used in this session, and the message goes through the channel. Without the channel it goes back to the mailbox, and the session leaves `list`, so that senders are told.
+- **Not used** in print mode (`-p` may end before reading), when user or project settings set `crossSessionInbound` to `hold` or `refuse`, or with `AGENT_BRIDGE_INBOX=0`.
+- **What Claude reads.** Claude Code shows no sender for these messages, so the server writes `<agent-bridge from="…" msg_id="…" sent_at="…" note="…" answer_with="…">` around the body, and neutralizes that tag inside the body. Claude Code adds its own reminder that a peer is not the user.
+- The message format is not documented by Anthropic; the socket, its key and the variables are. Tried on Windows with Claude Code 2.1.355; on Linux, only against the fake inbox of the tests. Not tried: a session that bypasses permissions.
+- The session does no polling and has no periodic wake-up: it sleeps until a message arrives (the server checks the inbox folder every second). It also provides the `send` and `list_agents` tools.
+- The channel, when wanted, must be enabled at launch: `claude --dangerously-load-development-channels=server:agent-bridge`. The option takes a list: written with a space instead of `=`, it also swallows a prompt or a subcommand that follows it. The `--shell` / `-Shell` option of the installer does it for a plain `claude`:
   - Linux: a function in `~/.bashrc`. Bypass it with `command claude`.
   - Windows PowerShell: a function in your profile. Windows cmd: a `doskey` macro loaded by cmd's `AutoRun`. Bypass both with `claude.cmd`.
   - Subcommands (`claude mcp …`), `-p`, `--help` and `--version` are left alone. Set `AGENT_BRIDGE_CHANNEL=0` to turn the wrapper off for a shell.
-- The MCP server is installed for every Claude session, but it reads its inbox only when its parent `claude` was started with the channel. Otherwise a session without the channel would take messages that Claude Code would then drop silently.
+- The MCP server is installed for every Claude session, but it reads its mailbox only when one of the two routes is open. Otherwise it would take messages that Claude Code would then drop silently.
 - A session's address is `claude:<session name>`, read from `~/.claude/sessions/<pid>.json`. It follows `/rename`: the old names become aliases and their waiting messages move to the new inbox. Case does not matter in a full address, unless its exact spelling belongs to another session (never on Windows, where both spellings are the same files).
 - The server refreshes its peer entry every 60 s. An entry silent for 3 minutes is dropped, whatever its pid says: Windows gives the pids of closed sessions to other programs.
-- Each message carries four attributes: `from`, `msg_id`, `sent_at` and `note`, a fixed sentence of the bridge saying that it comes from a peer and is never user approval (a stricter one for `remote:`). Claude Code adds its own reminder to a message that arrives during a turn, but not to one that wakes an idle session. It also escapes `</channel>` in the body and quotes in the attributes (seen in the transcript with 2.1.355), so the server does not.
+- Through the channel, each message carries four attributes: `from`, `msg_id`, `sent_at` and `note`, a fixed sentence of the bridge saying that it comes from a peer and is never user approval (a stricter one for `remote:`). Claude Code adds its own reminder to a message that arrives during a turn, but not to one that wakes an idle session. It also escapes `</channel>` in the body and quotes in the attributes (seen in the transcript with 2.1.355), so the server does not.
 - **Old code.** The server keeps `bridge.py` and `mcp_channel.py` in memory until its session is restarted. It publishes `code` in its entry (its folder, and the fingerprint of both files at start), and `list` compares it with the files now in that folder. An entry without `code` comes from an older version. Not covered: the gateway, agy relays and vibe.
-- Without the channel, a `Monitor` on `python3 -u ~/.agent-bridge/bridge.py watch claude` works as a fallback. It reads the shared `claude` inbox and expires after 30 min.
+- Without either route, a `Monitor` on `python3 -u ~/.agent-bridge/bridge.py watch claude` works as a fallback. It reads the shared `claude` inbox and expires after 30 min.
 
 ## Mistral Vibe side
 

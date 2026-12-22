@@ -11,7 +11,7 @@ works whatever directory either agent was started from:
   log.jsonl           every message ever sent
 
 Addresses:
-  claude:<session>  a Claude Code session running the MCP channel (mcp_channel.py)
+  claude:<session>  a Claude Code session reached by mcp_channel.py: its own inbox, or the MCP channel
   claude            the inbox a Claude Code session reads with `watch claude`
   agy:<convId>      one agy conversation
   ext:<name>        any other program, live while it runs `watch ext:<name>`
@@ -734,7 +734,7 @@ def _how(peer):
     if peer["address"].startswith("vibe:"):
         return _how_vibe(peer)
     if peer["address"].startswith("claude"):
-        return "MCP channel: wakes on message"
+        return ("Claude Code inbox" if peer.get("via") == "inbox" else "MCP channel") + ": wakes on message"
     if peer["address"].startswith("ext"):
         return f"program pid {peer['pid']}: reads with watch"
     if peer["relay_alive"]:

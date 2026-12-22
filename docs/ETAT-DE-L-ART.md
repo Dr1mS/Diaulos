@@ -47,7 +47,7 @@ En face, il manque à Diaulos ce que presque tous les autres ont : Codex.
 | [open-agent-bridge](https://github.com/kevinArgueta96/open-agent-bridge) | Pont | Registre local et outils MCP, espaces de noms privés | **Oui, agy compris**, par son language server, comme Diaulos ; Claude par sa boîte de réception | Oui (Claude, Codex, OpenCode, pi, agy) | Oui, par un registre partagé, prévu pour un réseau de confiance | 20 ★, 2026-12-16 |
 | [xsm](https://github.com/ysys143/xsm) | Pont | Messages, équipes et tableau partagé ; macOS et Linux seulement | Oui pour Claude et Codex ; agy et Devin : non, le message attend le prochain tour | Oui (Claude, Codex, agy, OpenCode, Devin…) | Oui, réseau pair à pair en option | 14 ★, 2026-12-11 |
 | [claude-relay](https://github.com/vildanbina/claude-relay) | Pont | Questions et réponses entre sessions Claude Code | Oui, par un canal MCP, avec la même option de développement que Diaulos | Claude seulement | Non (sessions de la même machine) | 61 ★, 2026-09-03 |
-| **Diaulos** | Pont | Messages entre sessions Claude Code, agy (CLI, Desktop) et Mistral Vibe, et entre machines | **Oui, par les points d'extension natifs** : canal MCP pour Claude, language server et `agy -p` pour agy, y compris une conversation au terminal fermé | **Oui (Claude, Gemini, Mistral), sans Codex** | **Oui, par relais chiffré de bout en bout** | — |
+| **Diaulos** | Pont | Messages entre sessions Claude Code, agy (CLI, Desktop) et Mistral Vibe, et entre machines | **Oui, par les points d'extension natifs** : boîte de réception ou canal MCP pour Claude, language server et `agy -p` pour agy, y compris une conversation au terminal fermé | **Oui (Claude, Gemini, Mistral), sans Codex** | **Oui, par relais chiffré de bout en bout** | — |
 
 ## Ce que les éditeurs ajoutent eux-mêmes
 
@@ -67,8 +67,8 @@ Chaque session Claude Code ouvre une [boîte de réception](https://code.claude.
 - **Sans la clé de la session,** le message est perdu, alors que l'écriture semble réussir. Un pont doit donc vérifier la clé avant d'annoncer un envoi.
 - **L'adresse de l'expéditeur n'est pas montrée à Claude** quand elle a la forme `claude:<nom>`. Le pont doit l'écrire dans le message.
 
-Ce chemin supprimerait l'option de développement, son avertissement et le lanceur spécial. Deux réserves :
-- Le format des messages et l'emplacement de la clé d'une autre session ne sont pas documentés : ils peuvent changer sans prévenir.
+Diaulos utilise maintenant ce chemin en premier, et garde le canal en secours. Claude Code donne l'adresse et la clé de la boîte au serveur MCP de la session, et le pont vérifie chaque arrivée dans la transcription. Deux réserves :
+- Le format des messages n'est pas documenté : il peut changer sans prévenir.
 - D'après la documentation, une session qui ignore les permissions garde le message jusqu'à l'accord de l'utilisateur. Nous ne l'avons pas essayé.
 
 ## Les protocoles
@@ -159,14 +159,14 @@ Les deux approches ne s'excluent pas. Les *agent teams* restent le plus simple p
 
 - **Les conversations fermées.** Une conversation agy ou Mistral Vibe dont le terminal est fermé est réveillée quand même. Nous n'avons pas trouvé cela ailleurs pour une conversation existante de l'utilisateur.
 - **Mistral Vibe.** Aucun des autres ponts lus ne le mentionne.
-- **Réveil natif.** Le canal MCP de Claude Code d'un côté, le language server d'agy et `agy -p` de l'autre : ni simulation de clavier, ni interrogation en boucle. open-agent-bridge le fait aussi pour agy.
+- **Réveil natif.** La boîte de réception de Claude Code d'un côté, le language server d'agy et `agy -p` de l'autre : ni simulation de clavier, ni interrogation en boucle. open-agent-bridge le fait aussi pour agy.
 - **Des sessions qui existent déjà.** Diaulos ne lance pas une équipe : il relie les sessions que l'utilisateur a déjà ouvertes. C'est le principe de toute la famille des ponts.
 - **Sobriété.** La bibliothèque standard de Python suffit en local, sous Linux comme sous Windows sans WSL. Le paquet `cryptography` n'est demandé que pour le mode entre machines.
 - **Messagerie entre machines appairée par un humain**, chiffrée de bout en bout, sans port ouvert ni VPN. open-cross-session et xsm ont aussi un mode entre machines.
 - **Visibilité.** Avec [Paros](https://github.com/Dr1mS/Paros), chaque message vole d'un animal de bureau à l'autre.
 
 Ses limites, en face :
-- Il repose sur des méthodes non documentées du language server d'agy et sur les *channels* de Claude Code, encore en aperçu de recherche.
+- Il repose sur des méthodes non documentées du language server d'agy sur le format de la boîte de réception de Claude Code, et sur ses *channels*, encore en aperçu de recherche.
 - Trois familles d'agents (Claude Code, agy, Mistral Vibe), mais pas Codex, que presque tous les autres ponts relient.
 - Un projet jeune et peu connu, face à des ponts plus suivis.
 - Pas de verrous de fichiers ni de tableau de tâches partagé.
@@ -174,15 +174,12 @@ Ses limites, en face :
 
 ## Idées à reprendre
 
-Les deux premières viennent de la mise à jour de décembre et comptent le plus.
-
-1. **Écrire dans la boîte de réception de Claude Code** (open-agent-bridge, agmsg), et garder le canal en secours. L'essai ci-dessus montre que cela marche sous Windows.
-2. **Relier Codex**, par `codex queue` ou son app-server.
-3. **Verrous consultatifs sur les fichiers** (mcp_agent_mail). Quand Claude et agy travaillent dans le même dépôt, un agent réserve un fichier ou un motif avant de l'éditer, et les autres le voient.
-4. **Un worktree par nouvelle session** (orchestrator, agent-deck). Une option `--worktree` pour `agy:new-cli` créerait un worktree Git et une branche, pour isoler chaque travailleur.
-5. **Un tableau de tâches partagé** (agent teams) : tâches en attente, prises, terminées, pour éviter le travail en double.
-6. **Une fiche de compétences par session** (`AgentCard` d'A2A). `list` montrerait ce que sait faire chaque session avant qu'on lui confie une tâche.
-7. **Mesurer sur une tâche longue.** La tâche des premiers essais est trop courte pour conclure sur les tokens : il en faut cinq par configuration, avec des conversations qui grossissent.
+1. **Relier Codex**, par `codex queue` ou son app-server.
+2. **Verrous consultatifs sur les fichiers** (mcp_agent_mail). Quand Claude et agy travaillent dans le même dépôt, un agent réserve un fichier ou un motif avant de l'éditer, et les autres le voient.
+3. **Un worktree par nouvelle session** (orchestrator, agent-deck). Une option `--worktree` pour `agy:new-cli` créerait un worktree Git et une branche, pour isoler chaque travailleur.
+4. **Un tableau de tâches partagé** (agent teams) : tâches en attente, prises, terminées, pour éviter le travail en double.
+5. **Une fiche de compétences par session** (`AgentCard` d'A2A). `list` montrerait ce que sait faire chaque session avant qu'on lui confie une tâche.
+6. **Mesurer sur une tâche longue.** La tâche des premiers essais est trop courte pour conclure sur les tokens : il en faut cinq par configuration, avec des conversations qui grossissent.
 
 ## Sources
 

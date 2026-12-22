@@ -47,8 +47,8 @@ $hasCrypto = $LASTEXITCODE -eq 0
 $ErrorActionPreference = 'Stop'
 if (-not $hasCrypto) { Write-Host 'remote      -> optional: python -m pip install cryptography, to message other machines' }
 
-# MCP channel server for every Claude Code session. It only reads its inbox in
-# sessions started with: claude --dangerously-load-development-channels server:agent-bridge
+# MCP server for every Claude Code session. It wakes the session through its own inbox (Claude Code
+# 2.1.224, Windows 2.1.234), or through the channel when claude was started with it.
 if (Get-Command claude -ErrorAction SilentlyContinue) {
     $ErrorActionPreference = 'Continue'
     claude mcp remove -s user agent-bridge 2>$null | Out-Null
@@ -172,6 +172,6 @@ if (Test-Path (Join-Path $VibeHome 'plugins\diaulos')) {
 if ($Shell) {
     Write-Host 'In a new terminal (PowerShell or cmd), plain `claude` now starts with the agent-bridge channel.'
 } else {
-    Write-Host 'Start Claude Code with: claude --dangerously-load-development-channels server:agent-bridge'
-    Write-Host '(or re-run with -Shell so a plain `claude` does it)'
+    Write-Host 'Claude Code 2.1.234 or later: nothing to add, a plain `claude` receives messages.'
+    Write-Host 'Older: claude --dangerously-load-development-channels=server:agent-bridge (or re-run with -Shell).'
 }

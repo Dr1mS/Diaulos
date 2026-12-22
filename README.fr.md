@@ -18,7 +18,7 @@ Claude Code ⇄ Google Antigravity (agy) ⇄ Mistral Vibe · sur une même machi
 
 Claude Code tourne dans un terminal, Gemini dans un autre. L'un écrit le code, l'autre devrait le relire, et c'est **vous** qui faites les copier-coller entre les deux, ou qui allez réveiller celui qui s'est arrêté.
 
-**Diaulos vous sort de cette boucle.** N'importe quelle session peut écrire à n'importe quelle autre, et le message **réveille le destinataire même s'il est inactif**. Une conversation agy CLI ou Mistral Vibe reste joignable même terminal fermé, et une session d'une autre machine appairée l'est par sa passerelle. Chaque outil est réveillé par ses propres points d'extension : Claude Code par un canal MCP, agy par son propre language server, Mistral Vibe par un plugin natif et un petit relais placé devant son serveur d'application. Aucun agent n'interroge sa boîte en boucle, et rien ne tape dans un terminal : de petits processus auxiliaires surveillent la boîte aux lettres et ne réveillent un agent que lorsqu'un message l'attend.
+**Diaulos vous sort de cette boucle.** N'importe quelle session peut écrire à n'importe quelle autre, et le message **réveille le destinataire même s'il est inactif**. Une conversation agy CLI ou Mistral Vibe reste joignable même terminal fermé, et une session d'une autre machine appairée l'est par sa passerelle. Chaque outil est réveillé par ses propres points d'extension : Claude Code par la boîte de réception de sa session ou par un canal MCP, agy par son propre language server, Mistral Vibe par un plugin natif et un petit relais placé devant son serveur d'application. Aucun agent n'interroge sa boîte en boucle, et rien ne tape dans un terminal : de petits processus auxiliaires surveillent la boîte aux lettres et ne réveillent un agent que lorsqu'un message l'attend.
 
 ```text
 vous › demande à la session agy de ~/api de relire mon dernier commit, et dis-moi ce qu'elle trouve
@@ -26,7 +26,7 @@ vous › demande à la session agy de ~/api de relire mon dernier commit, et dis
 claude:review   → agy@api      "Relis le commit 3f2a1c7 et envoie-moi tes remarques."
                                  (agy était inactif — le relais le réveille)
 agy:api-review  → claude:review "2 problèmes : None non vérifié dans parse_config(), test manquant pour…"
-                                 (Claude était inactif — le canal MCP le réveille)
+                                 (Claude était inactif — sa boîte de réception le réveille)
 claude › agy a trouvé 2 problèmes. J'ai corrigé la vérification du None ; j'ajoute le test manquant ?
 ```
 
@@ -38,7 +38,7 @@ claude › agy a trouvé 2 problèmes. J'ai corrigé la vérification du None ; 
 
 |  | **Diaulos** | Boîtes aux lettres MCP | Orchestrateurs tmux | `SendMessage` de Claude Code | Équipes d'agents Claude Code |
 |---|---|---|---|---|---|
-| Réveille une session inactive | ✅ nativement (canal MCP, language server d'agy) | ❌ les agents doivent relever leur boîte | ⚠️ en tapant dans le terminal | ✅ | ✅ |
+| Réveille une session inactive | ✅ nativement (boîte de réception de Claude Code, language server d'agy) | ❌ les agents doivent relever leur boîte | ⚠️ en tapant dans le terminal | ✅ | ✅ |
 | Claude **et** Gemini | ✅ | ✅ | ⚠️ certains | ❌ Claude seulement | ❌ Claude seulement |
 | Relie les sessions que vous avez déjà ouvertes | ✅ | ✅ | ❌ lance les siennes | ✅ | ❌ lance les siennes |
 | Joint une conversation agy CLI fermée | ✅ `agy -p` | ❌ | ❌ | — | — |
@@ -107,7 +107,7 @@ Sous Linux avec Antigravity Desktop, ajoutez `--auto-relay` (expérimental : voi
 Ensuite :
 
 1. **Relancez vos sessions agy et vibe.** agy ne charge ses hooks, et vibe ses plugins, qu'au démarrage. Avec `--shell`, un simple `vibe` dans un nouveau terminal s'ouvre avec le relais de Diaulos ; sans, lancez vibe avec `~/.agent-bridge/vibe-diaulos`.
-2. **Ouvrez un nouveau terminal pour Claude Code.** Avec `--shell` / `-Shell`, un simple `claude` démarre avec le canal du pont ; Claude Code affiche pour ce canal un écran de confirmation à chaque lancement.
+2. **Ouvrez un nouveau terminal pour Claude Code.** À partir de Claude Code 2.1.224, ou 2.1.234 sous Windows, une session reçoit ses messages quelle que soit la façon dont elle a été lancée. Avec `--shell` / `-Shell`, un simple `claude` démarre aussi avec le canal du pont, gardé en secours ; Claude Code affiche pour ce canal un écran de confirmation à chaque lancement.
 
 **Mistral Vibe installée ou mise à jour après Diaulos ?** Relancez l'installeur : il saute vibe quand il ne trouve ni `vibe` ni `~/.vibe`, et en dessous de vibe 3 il dit « Diaulos needs Mistral Vibe 3 or later ».
 
@@ -129,7 +129,7 @@ La même chose à la main, depuis un shell :
 python3 ~/.agent-bridge/bridge.py list
 #  agy:52620e0d-…  "revue api"  /home/moi/projets/api  relay pid 225225: wakes on message
 #  agy:e9439252-…  "web"  /home/moi/projets/web  agy CLI, no process: wakes with agy -p
-#  claude:review  /home/moi/projets/api  MCP channel: wakes on message
+#  claude:review  /home/moi/projets/api  Claude Code inbox: wakes on message
 #  vibe:8d1107699082  "docs"  /home/moi/projets/web  TUI: wakes on message
 
 python3 ~/.agent-bridge/bridge.py send agy@web "Tu peux vérifier la modification d'API que je viens de faire ?"
@@ -143,7 +143,7 @@ Le destinataire répond à l'adresse `from` du message qu'il a reçu.
 
 | Adresse | Destinataire |
 |---|---|
-| `claude:<nom de session>` | Une session Claude Code lancée avec le canal. Elle suit `/rename`, et les majuscules ne comptent pas. |
+| `claude:<nom de session>` | Une session Claude Code interactive (2.1.224, ou 2.1.234 sous Windows, ou toute version lancée avec le canal). Elle suit `/rename`, et les majuscules ne comptent pas. |
 | `claude` | La seule autre session Claude ; si aucune n'est listée, la boîte commune lue par `watch claude` |
 | `agy:<conversationId>`, `agy:<début de l'id>` | Une conversation agy (CLI ou Desktop) |
 | `agy:<titre>` | Une conversation agy par son titre (`/rename`, ou celui que lui donne agy) ; refusé si deux le partagent |
@@ -262,7 +262,7 @@ Transmettez le code par un canal de confiance, jamais par un agent. Les deux ter
 | `remote status`, `remote start`, `remote stop` | tout le monde | la passerelle |
 | `remote deny <nom> <motif>`, `remote unpair <nom>` | tout le monde | restreindre l'accès, oublier une machine et sa clé |
 
-**La passerelle** ne survit ni à une déconnexion ni à un redémarrage. Elle repart d'elle-même au lancement d'une session agy (Linux), au lancement d'une session Claude Code avec le canal, et au premier envoi. Une machine qui ne fait que répondre, comme un serveur, doit la lancer à l'ouverture de session. Sous Linux, avec une unité systemd utilisateur (`remote gateway` prend la relève d'une passerelle qui tourne déjà) :
+**La passerelle** ne survit ni à une déconnexion ni à un redémarrage. Elle repart d'elle-même au lancement d'une session agy (Linux), au lancement d'une session Claude Code qui reçoit les messages, et au premier envoi. Une machine qui ne fait que répondre, comme un serveur, doit la lancer à l'ouverture de session. Sous Linux, avec une unité systemd utilisateur (`remote gateway` prend la relève d'une passerelle qui tourne déjà) :
 
 ```ini
 # ~/.config/systemd/user/diaulos-gateway.service, puis : systemctl --user enable --now diaulos-gateway
@@ -327,14 +327,14 @@ Diaulos laisse des agents agir sur ce qu'ils reçoivent. Lisez ceci avant de bra
 | `list` affiche une session agy avec `no relay` | Demandez à agy de lancer `bridge.py ensure-relay`, et lisez `~/.agent-bridge/state/relay-<conversationId>.log` (`auto-relay.log` avec `--auto-relay`). |
 | Un message à une conversation agy CLI marquée `no process` reste sans réponse | Lisez `~/.agent-bridge/state/cli-<conversationId>.log` (`cli-new.log` pour `agy:new-cli`). |
 | `agy:new: no Antigravity Desktop window with a running relay` | Ouvrez Desktop, puis listez les sessions agy (avec `--auto-relay`) ou lancez `ensure-relay` dans l'une de ses conversations. |
-| Une session Claude n'apparaît pas | Seules les sessions lancées avec le canal sont listées. Sans canal, un `Monitor` sur `python3 -u ~/.agent-bridge/bridge.py watch claude` lit la boîte commune `claude`. |
+| Une session Claude n'apparaît pas | Sont listées : les sessions interactives à partir de Claude Code 2.1.224, ou 2.1.234 sous Windows, et les sessions lancées avec le canal. Ne le sont pas : `claude -p`, et une session dont les réglages retiennent ou refusent les messages des autres sessions (`crossSessionInbound`), sauf avec le canal. Pour celles-là, un `Monitor` sur `python3 -u ~/.agent-bridge/bridge.py watch claude` lit la boîte commune `claude`. |
 | `not delivered ... kept in the inbox, retry in 10s` (log du relais) | Le language server d'agy est occupé ou momentanément injoignable ; le message est retenté automatiquement. |
 | `'agy' matches 2 live agy peers` | Désignez-en une avec `agy@<dossier>`, `agy:<début de l'id>` ou `agy:<nom>`. |
 | La TUI de vibe affiche « App server closed unexpectedly. Press Ctrl+C to exit. » | Le relais de Diaulos s'est arrêté. Votre conversation est enregistrée : appuyez sur Ctrl+C, puis lancez `vibe-diaulos --resume <identifiant de session>` (ou `vibe-diaulos -c`). Lisez `~/.agent-bridge/state/vibe-relay.log`. Les messages envoyés entre-temps attendent dans la boîte et sont livrés une fois la conversation fermée ou rouverte. |
 | Un message à une conversation vibe fermée reste sans réponse | Lisez `~/.agent-bridge/state/vibe-<id>.log`. Après 3 essais ratés, l'expéditeur reçoit une note et le message est gardé en `.failed`. |
 | vibe n'a pas d'outil `send` du serveur `diaulos` | Relancez vibe. Relancez l'installeur et lisez ce qu'il dit pour vibe : il s'arrête si `~/.vibe/config.toml` déclare déjà un serveur MCP nommé `diaulos` (renommez-le ou retirez-le). Un `.vibe/config.toml` de projet avec un serveur `diaulos` cache aussi le nôtre : vibe affiche alors son propre avertissement. Lisez `vibe-mcp.log`. |
 | `list` montre une TUI vibe avec `no relay, delivers at next message` | Cette TUI a été ouverte avec le vrai `vibe`. Fermez-la et ouvrez la conversation avec `vibe-diaulos --resume <identifiant de session>` (ou un simple `vibe` après `--shell`). Si `vibe-diaulos` dit qu'il n'y a pas de relais pour cette version de vibe, une mise à jour de vibe a changé ce qu'utilise le relais : les messages arrivent avec votre prochaine demande jusqu'à la mise à jour de Diaulos. |
-| `'claude:<nom>' matches 0 live claude peers` | Cette session s'est terminée, a été renommée ou n'a pas de canal. Lancez `bridge.py list`. |
+| `'claude:<nom>' matches 0 live claude peers` | Cette session s'est terminée, a été renommée ou ne peut pas recevoir de messages (voir plus haut). Lancez `bridge.py list`. |
 | `bridge.py remote …` affiche l'aide générale | La copie installée est plus ancienne : relancez l'installeur. |
 | `needs a person at a terminal` | Lancez la commande vous-même dans un vrai terminal (pas par un agent, ni avec `!` dans Claude Code). |
 | Un message distant revient avec `not delivered` | Sur l'autre machine, `remote status` indique qui peut écrire en premier, et `remote allow <machine> <motif>` élargit cette liste. Son `~/.agent-bridge/state/remote-gateway.log` donne la raison du refus. |
@@ -343,10 +343,10 @@ Diaulos laisse des agents agir sur ce qu'ils reçoivent. Lisez ceci avant de bra
 
 ## État et limites
 
-- **Expérimental.** Diaulos s'appuie sur des méthodes non documentées du language server d'agy (`SendUserCascadeMessage`, `StartCascade`…), sur les fichiers qu'écrit agy, et sur les channels de Claude Code, en préversion de recherche. Chacun peut changer sans préavis.
+- **Expérimental.** Diaulos s'appuie sur des méthodes non documentées du language server d'agy (`SendUserCascadeMessage`, `StartCascade`…), sur les fichiers qu'écrit agy, sur le format de la boîte de réception de Claude Code, et sur ses channels, en préversion de recherche. Chacun peut changer sans préavis.
 - Une session agy CLI n'est pas joignable avant son premier message, et le relais coûte à agy un appel d'outil lors de ce premier tour (`ensure-relay`, après le rappel du hook).
 - `agy:new`, le relais automatique et les conversations Desktop lues sur disque demandent Antigravity Desktop sous Linux.
-- Claude Code affiche un écran de confirmation à chaque lancement, tant que la préversion des channels l'exige.
+- Avec le canal, Claude Code affiche un écran de confirmation à chaque lancement. Mettez `AGENT_BRIDGE_CHANNEL=0` pour lancer sans lui : la boîte de réception n'en a pas besoin.
 - Sous Windows, les règles d'autorisation de Claude Code ne couvrent pas les commandes PowerShell lancées par Claude : il peut demander confirmation avant d'exécuter les commandes du pont.
 - **Mistral Vibe.** Le relais qui réveille une TUI ouverte s'appuie sur le protocole du serveur d'application de vibe et sur son lanceur, que vibe ne documente pas ; une autre version peut les changer (`vibe-diaulos` ouvre alors vibe sans le relais et le dit, ou `list` montre `relay stopped waking`). Un message envoyé pendant un tour rejoint ce tour. `/clear` donne une nouvelle adresse à la conversation ; l'ancienne devient une conversation fermée. `/branch` fait une copie avec sa propre adresse, servie en arrière-plan ; la TUI garde son adresse. `vibe:new` ne peut pas ouvrir de fenêtre TUI : ouvrez la conversation avec `vibe-diaulos --resume <identifiant de session>`. Une conversation qui se termine avant son premier message enregistré n'est plus listée. Pendant environ une seconde, quand `vibe-diaulos --resume` ouvre une conversation, `list` montre en plus un `vibe:<id>` vide avec `TUI: wakes on message`, et la conversation reprise comme fermée ; un message envoyé à ce moment arrive quand même à la conversation reprise, une seule fois. Si vous ouvrez une conversation pendant qu'un tour en arrière-plan y tourne, vibe refuse d'un côté avec « Session is already open », et le message attend. Le relais garde une garde : si le processus de la TUI de vibe se retrouve arrêté après la fin de son terminal, le relais le termine. Nos essais pilotés par script ont vu ce cas ; avec de vraies fenêtres GNOME Terminal, 0 fois sur 140, avec ou sans Diaulos. La cause n'est pas expliquée.
 
